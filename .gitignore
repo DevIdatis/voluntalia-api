@@ -32,3 +32,8 @@ coverage/
 .vscode/
 .idea/
 *.swp
+
+# Configuración local de herramientas
+CLAUDE.md
+CLAUDE.local.md
+.claude/
