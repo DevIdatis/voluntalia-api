@@ -5,7 +5,6 @@ const { User } = require('../models');
  * JWT-based authentication and authorization middleware.
  *
  * * requireAuth      – Validate the Bearer token and attach the user to req.user
- * * optionalAuth     – Same as requireAuth, but lets anonymous requests through
  * * authorizeRoles   – Allows you to restrict routes to specific roles (e.g., ‘COORDINATOR’, ‘VOLUNTEER’)
  * *                    Use after requireAuth to ensure that req.user exists
  */
@@ -34,11 +33,6 @@ async function requireAuth(req, res, next) {
   return next();
 }
 
-function optionalAuth(req, res, next) {
-  if (!req.headers.authorization) return next();
-  return requireAuth(req, res, next);
-}
-
 function authorizeRoles(...allowed) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
@@ -49,4 +43,4 @@ function authorizeRoles(...allowed) {
   };
 }
 
-module.exports = { requireAuth, optionalAuth, authorizeRoles };
+module.exports = { requireAuth, authorizeRoles };

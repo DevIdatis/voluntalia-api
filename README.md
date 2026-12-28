@@ -81,7 +81,7 @@ El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue sie
 
 ---
 
-4. (Opcional) El registro público solo crea voluntarios. Para crear el primer coordinador en una base sin datos de ejemplo, define `COORDINATOR_NAME`, `COORDINATOR_EMAIL` y `COORDINATOR_PASSWORD` en el entorno y ejecuta:
+4. (Opcional) Solo un coordinador puede dar de alta usuarios. Para crear el primer coordinador en una base sin datos de ejemplo, define `COORDINATOR_NAME`, `COORDINATOR_EMAIL` y `COORDINATOR_PASSWORD` en el entorno y ejecuta:
    ```bash
    npm run create-coordinator
    ```

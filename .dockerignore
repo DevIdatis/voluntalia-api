@@ -5,3 +5,6 @@ Dockerfile
 .git
 .gitignore
 tests
+.env
+.env.*
+!.env.example

@@ -22,24 +22,25 @@ before(async () => {
 after(h.stop);
 
 describe('register', () => {
-  it('creates volunteers without a session', async () => {
-    const { status, data } = await request('POST', '/auth/register', { body: newUser() });
+  it('creates volunteers by default', async () => {
+    const { status, data } = await request('POST', '/auth/register', { token: coordinator.token, body: newUser() });
     assert.equal(status, 201);
     assert.equal(data.user.role, 'VOLUNTEER');
     assert.equal(data.user.password_hash, undefined);
   });
 
-  it('does not let anonymous users or volunteers assign privileged roles', async () => {
+  it('is closed to anonymous users, volunteers and legal, whatever the role', async () => {
     const volunteer = await createSession();
-    for (const role of ['COORDINATOR', 'LEGAL']) {
-      for (const token of [undefined, volunteer.token]) {
+    const legal = await createSession('LEGAL');
+    for (const role of [undefined, 'VOLUNTEER', 'COORDINATOR', 'LEGAL']) {
+      for (const [token, expected] of [[undefined, 401], [volunteer.token, 403], [legal.token, 403]]) {
         const { status } = await request('POST', '/auth/register', { token, body: newUser({ role }) });
-        assert.equal(status, 403);
+        assert.equal(status, expected);
       }
     }
   });
 
-  it('lets a coordinator assign them', async () => {
+  it('lets a coordinator assign any role', async () => {
     const { status, data } = await request('POST', '/auth/register', {
       token: coordinator.token,
       body: newUser({ role: 'COORDINATOR' }),
@@ -49,15 +50,16 @@ describe('register', () => {
   });
 
   it('rejects weak passwords, repeated emails and unknown skills', async () => {
-    const weak = await request('POST', '/auth/register', { body: newUser({ password: 'aaa111' }) });
+    const { token } = coordinator;
+    const weak = await request('POST', '/auth/register', { token, body: newUser({ password: 'aaa111' }) });
     assert.equal(weak.status, 400);
 
     const body = newUser();
-    await request('POST', '/auth/register', { body });
-    const repeated = await request('POST', '/auth/register', { body });
+    await request('POST', '/auth/register', { token, body });
+    const repeated = await request('POST', '/auth/register', { token, body });
     assert.equal(repeated.status, 409);
 
-    const unknown = await request('POST', '/auth/register', { body: newUser({ skills: [h.MISSING_ID] }) });
+    const unknown = await request('POST', '/auth/register', { token, body: newUser({ skills: [h.MISSING_ID] }) });
     assert.equal(unknown.status, 400);
   });
 });

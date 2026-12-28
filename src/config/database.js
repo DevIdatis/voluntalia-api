@@ -46,8 +46,11 @@ const baseConfig = {
     // deshabilita SSL en local
     ssl: false,
   },
-  // Retry agresivo
+  // Retry agresivo, solo ante fallos de conexión: sin `match` se reintenta
+  // cualquier error de SQL y una petición con datos inválidos queda bloqueada
+  // cerca de un minuto.
   retry: {
+    match: [ConnectionError],
     max: 15,
     backoffBase: 1000,
     backoffExponent: 1.2,
@@ -58,23 +61,16 @@ const baseConfig = {
     acquire: 30000,
     idle: 10000,
   },
-  logging: console.log,
-};
-
-// Reintentar solo fallos de conexión: sin `match` se reintenta cualquier error
-// de SQL y una petición con datos inválidos queda bloqueada cerca de un minuto.
-const localConfig = {
-  ...baseConfig,
-  retry: { ...baseConfig.retry, match: [ConnectionError] },
   // Las consultas contienen datos personales: solo se registran si se pide.
   logging: process.env.DB_LOGGING === 'true' ? console.log : false,
 };
 
 module.exports = {
-  development: { ...localConfig },
-  test: { ...localConfig },
+  development: { ...baseConfig },
+  test: { ...baseConfig },
   production: {
     ...baseConfig,
+    logging: false, // nunca en producción, aunque se defina DB_LOGGING
     dialectOptions: { ssl: { rejectUnauthorized: false} },
   } 
 };

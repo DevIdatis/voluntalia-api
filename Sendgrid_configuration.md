@@ -175,8 +175,9 @@ To update email branding for company account:
 ### Test Commands
 
 ```bash
-# Test welcome email (triggers on registration)
+# Test welcome email (triggers on registration; needs a coordinator's access token)
 curl -X POST http://localhost:4000/auth/register \
+  -H "Authorization: Bearer <coordinator_access_token>" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Test User",

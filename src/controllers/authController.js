@@ -2,7 +2,7 @@ const authService = require('../services/authService');
 const emailService = require('../services/emailService');
 const roles = require('../constants/roles');
 const { password: passwordSchema } = require('../validators/common');
-const { ForbiddenError, ResetTokenError } = require('../errors/errorTypes');
+const { ResetTokenError } = require('../errors/errorTypes');
 
 // * Emails are sent after responding: a slow or failing provider must not
 // affect the request, nor reveal by its timing whether an account exists.
@@ -29,11 +29,6 @@ exports.register = async (req, res, next) => {
       skills,
       phone,
     } = req.body;
-
-    // ! Self-registration only creates volunteers; other roles need a coordinator
-    if (role !== roles.VOLUNTEER && req.user?.role !== roles.COORDINATOR) {
-      throw new ForbiddenError('Only a coordinator can assign this role');
-    }
 
     // * Create user via service layer
     const user = await authService.register({

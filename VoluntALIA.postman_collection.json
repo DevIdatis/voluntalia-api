@@ -13,7 +13,14 @@
 					"name": "http://localhost:4000/auth/register",
 					"request": {
 						"auth": {
-							"type": "noauth"
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "<coordinator_access_token>",
+									"type": "string"
+								}
+							]
 						},
 						"method": "POST",
 						"header": [],
