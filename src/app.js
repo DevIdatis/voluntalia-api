@@ -17,9 +17,20 @@ const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 
-app.use(cors({ origin: true, credentials: true }));
+app.disable('x-powered-by');
+
+// * Number of trusted reverse proxies (e.g. 1 behind Nginx) so req.ip is the real client
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+
+// * CORS_ORIGINS: comma-separated list of allowed origins. Any origin if not set.
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true, credentials: true }));
 app.use(express.json());
-app.use(morgan('dev')); // * Useful for viewing HTTP requests via console
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev')); // * Useful for viewing HTTP requests via console
 
 // Config path in each route
 app.use('/auth', authRoutes);
@@ -31,11 +42,13 @@ app.use('/worklog', workLogRoutes);
 app.use('/skill', skillRoutes);
 app.use('/dashboard', dashboardRoutes);
 
+app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
+
 app.use(errorHandler); // * Middleware to manage errors 
 
 const port = process.env.PORT || 4000;
 
-(async () => {
+async function start() {
   try {
     await sequelize.authenticate();
     console.log('✅ Successful connection to Postgres with Sequelize');
@@ -47,4 +60,9 @@ const port = process.env.PORT || 4000;
     console.error('❌ Error starting Sequelize:', err);
     process.exit(1);
   }
-})();
+}
+
+// * Only listen when run directly, so tests can import the app
+if (require.main === module) start();
+
+module.exports = app;

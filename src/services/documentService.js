@@ -1,30 +1,42 @@
 const { NotFoundError } = require("../errors/errorTypes");
 const path = require("path");
 require('dotenv').config();
-const fs = require("fs");
+const fs = require("fs").promises;
 const { Document } = require("../models");
 const { Category } = require("../models");
 const { ResourceType } = require("../models");
 
-exports.changePath = (oldPath) => {
+// * Build the URL under which the file server exposes an uploaded file.
+// Always forward slashes: it is a URL, not an OS path.
+exports.changePath = (filePath) => {
   const filesPath = process.env.FILES_PATH;
   if (!filesPath) {
     throw new Error("FILES_PATH not defined in .env");
   }
 
-  const pivot = process.env.PIVOT;
-  // * Build a URL, not an OS path: always use forward slashes regardless of
-  // the platform (path.join would use backslashes on Windows, breaking the
-  // resulting URL and any later parsing of it, e.g. in deleteDocument).
-  const rest = oldPath.slice(pivot.length - 1).replace(/\\/g, '/');
-  const base = filesPath.replace(/\/+$/, '');
-  return `${base}${rest.startsWith('/') ? rest : '/' + rest}`;
+  const relative = path.relative(process.env.PIVOT, filePath).replace(/\\/g, '/');
+  return `${filesPath.replace(/\/+$/, '')}/${relative}`;
+};
+
+// * Path on disk of a stored document, or null if it is outside PIVOT
+exports.getLocalPath = (document) => {
+  if (!process.env.PIVOT) return null;
+
+  // Normalize first: old records may contain backslashes
+  const relative = document.storage_path.replace(/\\/g, '/').split('/files/')[1];
+  if (!relative) return null;
+
+  const root = path.resolve(process.env.PIVOT);
+  const absolute = path.resolve(root, relative);
+  return absolute.startsWith(root + path.sep) ? absolute : null;
 };
 
 exports.getAllDocuments = async () => {
-  const documents =  await Document.findAll();
-
-  return documents;
+  // ! storage_path is an internal address: clients download through the API
+  return await Document.findAll({
+    attributes: { exclude: ['storage_path'] },
+    order: [['created_at', 'DESC']],
+  });
 };
 
 // * Persist document metadata in the database
@@ -47,7 +59,7 @@ exports.saveDocument = async (fileToSave) => {
 // ? Retrieve document record by ID (file existence not checked here)
 exports.downloadDocument = async (id) => {
   const doc = await Document.findByPk(id);
-  if (!doc) return null;
+  if (!doc) throw new NotFoundError('Document not found');
 
   return doc;
 };
@@ -80,14 +92,10 @@ exports.deleteDocument = async (id) => {
   if (!document) {
     throw new NotFoundError("Document not found");
   }
-  // * Normalize to forward slashes first so this works regardless of which
-  // platform originally wrote storage_path (see changePath).
-  const normalized = document.storage_path.replace(/\\/g, '/');
-  const rel = normalized.split('/files/')[1];
-  const absoluteUrl = path.join(process.env.PIVOT, rel);
+  const localPath = exports.getLocalPath(document);
 
   try {
-    fs.unlinkSync(absoluteUrl);
+    if (localPath) await fs.unlink(localPath);
   } catch (err) {
     // * If the file is already gone, still let the DB record be cleaned up
     if (err.code !== 'ENOENT') throw err;

@@ -4,7 +4,6 @@ exports.create = async (req, res, next) => {
     try {
         const { name } = req.body;
         const sub = req.user.sub;
-        if (!name) return res.status(400).json({ error: "name is required" });
         const skill = await skillService.create(name, sub);
         res.status(201).json({skill});
     } catch (err) {
@@ -27,8 +26,8 @@ exports.update = async (req, res, next) => {
     const { id } = req.params;
     const { name } = req.body;
 
-    await skillService.update(name, id);
-    res.status(200).json({ ok: true });
+    const skill = await skillService.update(name, id);
+    res.status(200).json({ skill });
   } catch (err) {
     next(err);
   }
@@ -52,10 +51,6 @@ exports.assignSkill = async (req, res, next) => {
     const { id } = req.params; // skill id
     const { volunteer_id } = req.body;
 
-    // ! Validate required field
-    if (!volunteer_id)
-      return res.status(400).json({ error: "volunteer_id required" });
-
     await skillService.assignSkill(id, volunteer_id);
     res.status(200).json({ ok: true });
   } catch (err) {
@@ -68,10 +63,6 @@ exports.unassignSkill = async (req, res, next) => {
   try {
     const { id } = req.params; // activity id
     const { volunteer_id } = req.body;
-
-    // ! Validate required field
-    if (!volunteer_id)
-      return res.status(400).json({ error: "volunteer_id required" });
 
     await skillService.unassignSkill(id, volunteer_id);
     res.status(200).json({ ok: true });

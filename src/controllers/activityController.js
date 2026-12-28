@@ -6,10 +6,6 @@ exports.create = async (req, res, next) => {
     const { title, description, date } = req.body;
     const sub = req.user.sub;
 
-    // ! Validate required fields
-    if (!title || !date)
-      return res.status(400).json({ error: "title and date are required" });
-
     const activity = await activityService.create(
       title,
       description,
@@ -25,7 +21,7 @@ exports.create = async (req, res, next) => {
 // * Fetch all activities (any authenticated user)
 exports.getAllActivities = async (req, res, next) => {
   try {
-    const activities = await activityService.getAll();
+    const activities = await activityService.getAll(req.user);
     res.status(200).json({ activities });
   } catch (err) {
     next(err);
@@ -38,8 +34,8 @@ exports.update = async (req, res, next) => {
     const { id } = req.params;
     const { title, description, date } = req.body;
 
-    await activityService.update(title, description, date, id);
-    res.status(200).json({ ok: true });
+    const activity = await activityService.update(title, description, date, id);
+    res.status(200).json({ activity });
   } catch (err) {
     next(err);
   }
@@ -63,10 +59,6 @@ exports.assignActivity = async (req, res, next) => {
     const { id } = req.params; // activity id
     const { volunteer_id } = req.body;
 
-    // ! Validate required field
-    if (!volunteer_id)
-      return res.status(400).json({ error: "volunteer_id required" });
-
     await activityService.assignActivity(id, volunteer_id);
     res.status(200).json({ ok: true });
   } catch (err) {
@@ -79,10 +71,6 @@ exports.unassignActivity = async (req, res, next) => {
   try {
     const { id } = req.params; // activity id
     const { volunteer_id } = req.body;
-
-    // ! Validate required field
-    if (!volunteer_id)
-      return res.status(400).json({ error: "volunteer_id required" });
 
     await activityService.unassignActivity(id, volunteer_id);
     res.status(200).json({ ok: true });

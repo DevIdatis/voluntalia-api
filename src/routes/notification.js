@@ -1,14 +1,18 @@
 const express = require('express');
-const { User, Notification } = require('../models');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const { send, get, read } = require('../controllers/notificationController');
+const validate = require('../middleware/validate');
+const uuidParam = require('../middleware/uuidParam');
+const { sendNotificationSchema } = require('../validators/notificationValidators');
+const roles = require('../constants/roles');
 
 const router = express.Router();
+router.param('id', uuidParam);
 
 /**
  * Ability to send notifications within the application
  */
-router.post('/send', requireAuth, send);        // * Send notification
+router.post('/send', requireAuth, authorizeRoles(roles.COORDINATOR), validate(sendNotificationSchema), send); // ! Coordinator-only: send notification
 router.get('/', requireAuth, get);              // * Get notifications
 router.patch('/:id/read', requireAuth, read);   // * Check notification as read
 

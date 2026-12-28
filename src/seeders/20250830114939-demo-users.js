@@ -15,7 +15,7 @@ module.exports = {
         password_hash: hash,
         role: 'COORDINATOR',
         phone: '+34600000001',
-        location: 'Madrid',
+        country: 'España', city: 'Madrid',
       },
       {
         id: '22222222-2222-2222-2222-222222222222',
@@ -24,7 +24,7 @@ module.exports = {
         password_hash: hash,
         role: 'COORDINATOR',
         phone: '+34600000002',
-        location: 'Barcelona',
+        country: 'España', city: 'Barcelona',
       },
 
       // VOLUNTARIOS
@@ -34,7 +34,7 @@ module.exports = {
         password_hash: hash,
         role: 'VOLUNTEER',
         phone: '+34600000003',
-        location: 'Sevilla',
+        country: 'España', city: 'Sevilla',
       },
       {
         name: 'Miguel Ruiz',
@@ -42,7 +42,7 @@ module.exports = {
         password_hash: hash,
         role: 'VOLUNTEER',
         phone: '+34600000004',
-        location: 'Valencia',
+        country: 'España', city: 'Valencia',
       },
       {
         name: 'Sara Díaz',
@@ -50,7 +50,7 @@ module.exports = {
         password_hash: hash,
         role: 'VOLUNTEER',
         phone: '+34600000005',
-        location: 'Málaga',
+        country: 'España', city: 'Málaga',
       },
 
       // LEGAL
@@ -60,7 +60,7 @@ module.exports = {
         password_hash: hash,
         role: 'LEGAL',
         phone: '+34600000006',
-        location: 'Bilbao',
+        country: 'España', city: 'Bilbao',
       },
     ];
 

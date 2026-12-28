@@ -6,20 +6,27 @@ const {
   PasswordResetToken,
   sequelize,
 } = require('../models');
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
+const { Op } = require('sequelize');
 const { VOLUNTEER } = require('../constants/roles');
 const {
   ConflictError,
   CredentialError,
-  NotFoundError,
+  ResetTokenError,
 } = require('../errors/errorTypes');
 const {
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
 } = require('../utils/jwt');
+const { ensureSkillsExist } = require('./userService');
 
 const SALT_ROUNDS = 10;
+const RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+// * Only the hash is stored: a leaked table cannot be used to reset passwords
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 // * Register a new user with hashed password
 exports.register = async ({
@@ -35,6 +42,8 @@ exports.register = async ({
   // ! Check for duplicate email
   const existing = await User.findOne({ where: { email } });
   if (existing) throw new ConflictError('Email already registered');
+
+  if (skills?.length) await ensureSkillsExist(skills);
 
   // * Hash password before storage
   const password_hash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -99,11 +108,16 @@ exports.refresh = async (refreshToken) => {
     throw new CredentialError('Invalid or revoked refresh token');
 
   // ? Decode and validate refresh token payload
-  const payload = verifyRefreshToken(refreshToken);
+  let payload;
+  try {
+    payload = verifyRefreshToken(refreshToken);
+  } catch {
+    throw new CredentialError('Invalid or revoked refresh token');
+  }
   const user = await User.findOne({
-    where: { id: payload.sub },
+    where: { id: payload.sub, is_active: true },
   });
-  if (!user) throw new NotFoundError('User not found');
+  if (!user) throw new CredentialError('Invalid or revoked refresh token');
 
   // * Return fresh access token
   return signAccessToken({
@@ -144,99 +158,64 @@ exports.getCurrentUser = async (id) => {
   });
 };
 
-// Reset user password
-exports.resetPassword = async (userId, newPassword) => {
-  const bcrypt = require('bcrypt');
-  const { User } = require('../models'); // Match your import pattern
+// * Create a password reset token and return it in clear, to be sent by email
+exports.createPasswordResetToken = async (userId) => {
+  const token = crypto.randomBytes(32).toString('hex');
 
-  // Hash the new password
-  const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-  // Update user password
-  await User.update(
-    { password_hash: hashedPassword },
-    { where: { id: userId } }
-  );
-
-  return true;
-};
-
-// Create password reset token
-exports.createPasswordResetToken = async (userId, token) => {
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-  return await PasswordResetToken.create({
+  await PasswordResetToken.create({
     user_id: userId,
-    token: token,
-    expires_at: expiresAt,
-    used: false,
+    token: hashToken(token),
+    expires_at: new Date(Date.now() + RESET_TOKEN_TTL_MS),
   });
+
+  return token;
 };
 
-// Reset password using token
+// * Find the active user that asks for a password reset
+exports.findActiveUserByEmail = async (email) =>
+  User.findOne({ where: { email, is_active: true }, attributes: ['id', 'name', 'email'] });
+
+// * Reset password using token
 exports.resetPasswordWithToken = async (token, newPassword) => {
-  const { Op } = require('sequelize');
-
-  // Input validation
-  if (!token || typeof token !== 'string') {
-    throw new Error('Valid token is required');
-  }
-
-  if (!newPassword || typeof newPassword !== 'string') {
-    throw new Error('Valid new password is required');
-  }
-
-  // Find the token first (to differentiate between not found and expired)
   const resetToken = await PasswordResetToken.findOne({
-    where: { token: token },
+    where: { token: hashToken(token) },
   });
 
-  // Token doesn't exist
-  if (!resetToken) {
-    throw new Error('Invalid or expired reset token');
+  if (!resetToken || new Date() > resetToken.expires_at) {
+    throw new ResetTokenError('INVALID_TOKEN');
   }
+  if (resetToken.used) throw new ResetTokenError('TOKEN_ALREADY_USED');
 
-  // Token already used
-  if (resetToken.used) {
-    throw new Error('Token already used');
-  }
+  const password_hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-  // Token expired
-  if (new Date() > resetToken.expires_at) {
-    throw new Error('Invalid or expired reset token');
-  }
+  // * These writes must succeed or fail together: a crash between them could
+  // otherwise leave the password unchanged but the token already marked used.
+  await sequelize.transaction(async (transaction) => {
+    // ! Conditional update: two simultaneous requests cannot use the same token
+    const [claimed] = await PasswordResetToken.update(
+      { used: true },
+      { where: { id: resetToken.id, used: false }, transaction }
+    );
+    if (!claimed) throw new ResetTokenError('TOKEN_ALREADY_USED');
 
-  try {
-    // Hash the new password
-    const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await User.update(
+      { password_hash },
+      { where: { id: resetToken.user_id }, transaction }
+    );
 
-    // * These three writes must succeed or fail together: a crash between
-    // them could otherwise leave the password unchanged but the token
-    // already marked used (locking the user out of resetting again).
-    await sequelize.transaction(async (t) => {
-      await User.update(
-        { password_hash: hashedPassword },
-        { where: { id: resetToken.user_id }, transaction: t }
-      );
+    // Invalidate all other reset tokens for this user
+    await PasswordResetToken.update(
+      { used: true },
+      {
+        where: { user_id: resetToken.user_id, id: { [Op.ne]: resetToken.id } },
+        transaction,
+      }
+    );
 
-      await resetToken.update({ used: true }, { transaction: t });
-
-      // Invalidate all other reset tokens for this user
-      await PasswordResetToken.update(
-        { used: true },
-        {
-          where: {
-            user_id: resetToken.user_id,
-            id: { [Op.ne]: resetToken.id }, // Don't update the current token again
-          },
-          transaction: t,
-        }
-      );
-    });
-
-    return true;
-  } catch (dbError) {
-    console.error('Database error during password reset:', dbError);
-    throw new Error('Database error occurred during password reset');
-  }
+    // ! Close every open session: whoever knew the old password must log in again
+    await RefreshToken.update(
+      { revoked: true },
+      { where: { user_id: resetToken.user_id }, transaction }
+    );
+  });
 };

@@ -1,13 +1,15 @@
 const express = require('express');
-const { User, RefreshToken } = require('../models');
 const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { updatePreferencesSchema } = require('../validators/preferencesValidators');
-const { getAllUsers, updateUser, toggleUserStatus } = require('../controllers/userController');
+const { getAllUsers, updateUser, updateMe, toggleUserStatus } = require('../controllers/userController');
 const { getMine, updateMine } = require('../controllers/preferencesController');
 const roles = require('../constants/roles');
+const uuidParam = require('../middleware/uuidParam');
+const { updateUserSchema } = require('../validators/userValidators');
 
 const router = express.Router();
+router.param('id', uuidParam);
 
 /**
  * List of users (COORDINATOR only).
@@ -23,9 +25,14 @@ router.get('/me/preferences', requireAuth, getMine);
 router.put('/me/preferences', requireAuth, validate(updatePreferencesSchema), updateMine);
 
 /**
+ * Update the authenticated user's own profile.
+ */
+router.put('/me', requireAuth, validate(updateUserSchema), updateMe);
+
+/**
  * Update user by ID (COORDINATOR only).
  */
-router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), updateUser);
+router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateUserSchema), updateUser);
 
 /**
  * Toggle user active status (COORDINATOR only).

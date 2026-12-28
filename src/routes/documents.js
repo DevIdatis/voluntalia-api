@@ -3,15 +3,17 @@ const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const upload = require('../middleware/uploads');
 const { saveDocument, downloadDocument, getCategories, getTypes, getAllDocuments, deleteDocument } = require('../controllers/documentController');
 const roles = require('../constants/roles');
+const uuidParam = require('../middleware/uuidParam');
 
 const router = express.Router();
+router.param('id', uuidParam);
 
 router.get('/', requireAuth, getAllDocuments);
-// * Upload and persist a single document (authenticated users only)
+// * Upload and persist a single document (coordinators only)
 // * With query param `folder` to specify a subfolder within the uploads directory
 router.post('/upload',
   requireAuth,
-  (req, res, next) => { req.customFolder = req.query.folder; next(); },
+  authorizeRoles(roles.COORDINATOR),
   upload.single('file'),
   saveDocument
 );

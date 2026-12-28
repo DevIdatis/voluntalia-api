@@ -81,6 +81,28 @@ El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue sie
 
 ---
 
+4. (Opcional) El registro público solo crea voluntarios. Para crear el primer coordinador en una base sin datos de ejemplo, define `COORDINATOR_NAME`, `COORDINATOR_EMAIL` y `COORDINATOR_PASSWORD` en el entorno y ejecuta:
+   ```bash
+   npm run create-coordinator
+   ```
+
+---
+
+## 🧪 Pruebas
+
+Las pruebas escriben datos, así que usan su propia base de datos. Su nombre debe terminar en `_autotest`; con otro nombre no se ejecutan.
+
+```bash
+docker run --name voluntalia-autotest-pg -e POSTGRES_PASSWORD=autotest -e POSTGRES_DB=voluntalia_autotest -p 127.0.0.1:55432:5432 -d postgres
+docker exec voluntalia-autotest-pg psql -U postgres -d voluntalia_autotest -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'
+PGHOST=127.0.0.1 PGPORT=55432 PGDATABASE=voluntalia_autotest PGUSER=postgres PGPASSWORD=autotest npx sequelize-cli db:migrate
+npm test
+```
+
+Para usar otro servidor, define `TEST_PGHOST`, `TEST_PGPORT`, `TEST_PGDATABASE`, `TEST_PGUSER` y `TEST_PGPASSWORD`. Las pruebas nunca envían correos.
+
+---
+
 ## 🔧 Ajustes adicionales en el sistema
 
 ### &nbsp;&nbsp;&nbsp;&nbsp; :email:  Sendgrid

@@ -51,13 +51,25 @@ class EmailService {
     return emailRegex.test(email) && email.length <= 254;
   }
 
+  // * Tests never send real emails, even if the machine has an API key
+  isConfigured() {
+    return Boolean(
+      SENDGRID_API_KEY &&
+        SENDGRID_FROM_EMAIL &&
+        FRONTEND_URL &&
+        process.env.NODE_ENV !== 'test'
+    );
+  }
+
+  // * Single line, limited length: safe for subjects and plain text
   sanitizeInput(text) {
     if (!text || typeof text !== 'string') return '';
-    return text
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      .replace(/<[^>]*>/g, '')
-      .trim()
-      .substring(0, 200);
+    return text.replace(/\s+/g, ' ').trim().substring(0, 200);
+  }
+
+  escapeHtml(text) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return text.replace(/[&<>"']/g, (char) => entities[char]);
   }
 
   async sendSecureEmail(to, subject, htmlContent, textContent) {
@@ -65,22 +77,13 @@ class EmailService {
       throw new Error('Invalid email address format');
     }
 
-    if (!this.checkRateLimit(to)) {
-      throw new Error('Rate limit exceeded. Please try again later.');
-    }
-
-    if (!SENDGRID_API_KEY) {
+    if (!this.isConfigured()) {
       throw new Error('Email service not configured');
     }
 
-    console.log('🔍 Attempting to send email:', {
-      to: to,
-      from: SENDGRID_FROM_EMAIL,
-      apiKeyConfigured: !!SENDGRID_API_KEY,
-      apiKeyPrefix: SENDGRID_API_KEY
-        ? SENDGRID_API_KEY.substring(0, 10) + '...'
-        : 'NOT SET',
-    });
+    if (!this.checkRateLimit(to)) {
+      throw new Error('Rate limit exceeded. Please try again later.');
+    }
 
     const msg = {
       to: to.toLowerCase().trim(),
@@ -91,12 +94,6 @@ class EmailService {
       subject: this.sanitizeInput(subject),
       html: htmlContent,
       text: textContent,
-      // Remove or disable sandbox mode
-      // mail_settings: {
-      //   sandbox_mode: {
-      //     enable: process.env.NODE_ENV === 'development',
-      //   },
-      // },
       tracking_settings: {
         click_tracking: { enable: false },
         open_tracking: { enable: false },
@@ -108,22 +105,11 @@ class EmailService {
     };
 
     try {
-      const response = await sgMail.send(msg);
-      console.log(`✅ Email sent successfully to ${to}`);
-      console.log(
-        '📊 SendGrid Response:',
-        response[0]?.statusCode,
-        response[0]?.headers
-      ); // Add this line
-      return response;
+      return await sgMail.send(msg);
     } catch (error) {
-      console.error('❌ SendGrid Error Details:', {
-        message: error.message,
+      console.error('SendGrid error:', {
         code: error.code,
-        response: error.response?.body,
-        errors: error.response?.body?.errors, // ← Add this line
-        statusCode: error.response?.statusCode,
-        headers: error.response?.headers,
+        errors: error.response?.body?.errors,
       });
 
       throw new Error('Failed to send email. Please try again later.');
@@ -166,7 +152,7 @@ class EmailService {
 
     // Generate email content with reset link
     const htmlContent = this.getWelcomeEmailTemplate(
-      sanitizedName,
+      this.escapeHtml(sanitizedName),
       sanitizedToken
     );
     const textContent = this.getWelcomeTextContent(
@@ -181,6 +167,41 @@ class EmailService {
       htmlContent,
       textContent
     );
+  }
+
+  /**
+   * Send a password reset link requested by the user
+   * @param {string} email - User's email
+   * @param {string} userName - User's name
+   * @param {string} resetToken - Password reset token
+   */
+  async sendPasswordResetEmail(email, userName, resetToken) {
+    const name = this.sanitizeInput(userName);
+    const resetUrl = `${FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="en">
+      <body style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #374151; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h1 style="color: #2563eb; font-size: 24px;">Reset your password</h1>
+        <p>Hello ${this.escapeHtml(name)},</p>
+        <p>We received a request to reset your Voluntalia password. Use this link to choose a new one:</p>
+        <p style="margin: 32px 0; text-align: center;">
+          <a href="${resetUrl}" style="background: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">Reset password</a>
+        </p>
+        <p style="font-size: 14px;">The link expires in 24 hours and can be used once. If you didn't request it, ignore this email: your password will not change.</p>
+        <p style="font-size: 12px; color: #6b7280;">If the button doesn't work, copy and paste this link: ${resetUrl}</p>
+      </body>
+      </html>
+    `;
+    const textContent = [
+      `Hello ${name},`,
+      'We received a request to reset your Voluntalia password. Use this link to choose a new one:',
+      resetUrl,
+      "The link expires in 24 hours and can be used once. If you didn't request it, ignore this email: your password will not change.",
+    ].join('\n\n');
+
+    return this.sendSecureEmail(email, 'Reset your Voluntalia password', htmlContent, textContent);
   }
 
   /**

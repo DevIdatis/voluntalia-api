@@ -21,6 +21,12 @@ exports.sendAllVolunteer = async (senderId, message) => {
 }
 
 exports.sendToUser = async(senderId, message, receiver_id) => {
+    const receiver = await User.findOne({
+      attributes: ['id'],
+      where: { id: receiver_id, is_active: true },
+    });
+    if (!receiver) throw new NotFoundError('Receiver not found');
+
     await Notification.create({
       sender_id: senderId,
       receiver_id,
@@ -40,12 +46,12 @@ exports.get = async(receiver_id) => {
       order: [['created_at', 'DESC']],
     });
 
-    return data = notifications.map(n => ({
+    return notifications.map(n => ({
       id: n.id,
       message: n.message,
       is_read: n.is_read,
       created_at: n.created_at,
-      sender_name: n.sender.name,
+      sender_name: n.sender?.name ?? null,
     }));
 }
 

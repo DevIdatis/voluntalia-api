@@ -5,6 +5,7 @@
  * * CredentialError    - Return error message and status 401
  * * NotFoundError      - Return error message and status 404
  * * ForbiddenError      - Return error message and status 403
+ * * BadRequestError    - Return error message and status 400
  */
 class ConflictError extends Error {
     constructor(message = 'Conflict') {
@@ -33,4 +34,24 @@ class ForbiddenError extends Error {
         this.status = 403
     }
 }
-module.exports = { ConflictError, CredentialError, NotFoundError, ForbiddenError };
+
+class BadRequestError extends Error {
+    constructor(message = 'Bad request'){
+        super(message);
+        this.status = 400
+    }
+}
+
+// * `code` lets the client tell apart the reasons a reset link is rejected
+class ResetTokenError extends Error {
+    constructor(code){
+        super(
+            code === 'TOKEN_ALREADY_USED'
+                ? 'This password reset link has already been used. Please request a new password reset.'
+                : 'This password reset link is invalid or has expired. Please request a new password reset.'
+        );
+        this.status = 400;
+        this.code = code;
+    }
+}
+module.exports = { BadRequestError, ResetTokenError, ConflictError, CredentialError, NotFoundError, ForbiddenError };

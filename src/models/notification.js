@@ -28,7 +28,7 @@ module.exports = (sequelize, DataTypes) => {
       receiver_id: { type: DataTypes.UUID, allowNull: true },
       message: { type: DataTypes.TEXT, allowNull: false },
       is_read: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-      created_at: { type: DataTypes.DATE, allowNull: false },
+      created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     },
     {
       sequelize,

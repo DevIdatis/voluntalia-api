@@ -1,7 +1,20 @@
 const authService = require('../services/authService');
 const emailService = require('../services/emailService');
 const roles = require('../constants/roles');
-const crypto = require('crypto');
+const { password: passwordSchema } = require('../validators/common');
+const { ForbiddenError, ResetTokenError } = require('../errors/errorTypes');
+
+// * Emails are sent after responding: a slow or failing provider must not
+// affect the request, nor reveal by its timing whether an account exists.
+const sendInBackground = (label, userId, send) => {
+  setImmediate(async () => {
+    try {
+      await send();
+    } catch (err) {
+      console.error(`Failed to send ${label} email:`, { userId, error: err.message });
+    }
+  });
+};
 
 // * Register a new user
 exports.register = async (req, res, next) => {
@@ -17,6 +30,11 @@ exports.register = async (req, res, next) => {
       phone,
     } = req.body;
 
+    // ! Self-registration only creates volunteers; other roles need a coordinator
+    if (role !== roles.VOLUNTEER && req.user?.role !== roles.COORDINATOR) {
+      throw new ForbiddenError('Only a coordinator can assign this role');
+    }
+
     // * Create user via service layer
     const user = await authService.register({
       name,
@@ -29,45 +47,12 @@ exports.register = async (req, res, next) => {
       phone,
     });
 
-    // * Send welcome email with password reset link (secure, non-blocking)
-    setImmediate(async () => {
-      try {
-        // Additional validation before sending email
-        if (!user?.email || !user?.name) {
-          return;
-        }
-
-        // Validate email format one more time
-        if (!emailService.isValidEmail(user.email)) {
-          return;
-        }
-
-        // Check rate limiting for this email
-        if (!emailService.checkRateLimit(user.email)) {
-          return;
-        }
-
-        // Generate secure password reset token
-        const resetToken = crypto.randomBytes(32).toString('hex');
-
-        // Store token in database VIA SERVICE (following your pattern)
-        await authService.createPasswordResetToken(user.id, resetToken);
-
-        // Send welcome email with reset link
+    if (emailService.isConfigured()) {
+      sendInBackground('welcome', user.id, async () => {
+        const resetToken = await authService.createPasswordResetToken(user.id);
         await emailService.sendWelcomeEmail(user.email, user.name, resetToken);
-        console.log(
-          `✅ Welcome email sent successfully to ${user.email} (User ID: ${user.id})`
-        );
-      } catch (emailError) {
-        // Log error but don't fail registration
-        console.error('❌ Failed to send welcome email:', {
-          error: emailError.message,
-          userId: user?.id,
-          email: user?.email,
-          timestamp: new Date().toISOString(),
-        });
-      }
-    });
+      });
+    }
 
     return res.status(201).json({ user });
   } catch (err) {
@@ -106,12 +91,8 @@ exports.refresh = async (req, res, next) => {
   try {
     const { refresh_token: refreshToken } = req.body;
 
-    // ! Ensure refresh token is provided
-    if (!refreshToken)
-      return res.status(400).json({ error: 'refreshToken required' });
-
-    const accesToken = await authService.refresh(refreshToken);
-    return res.status(200).json({ accesToken });
+    const accessToken = await authService.refresh(refreshToken);
+    return res.status(200).json({ accessToken });
   } catch (err) {
     next(err);
   }
@@ -121,10 +102,6 @@ exports.refresh = async (req, res, next) => {
 exports.logout = async (req, res, next) => {
   try {
     const { refresh_token: refreshToken } = req.body;
-
-    // ! Ensure refresh token is provided
-    if (!refreshToken)
-      return res.status(400).json({ error: 'refreshToken required' });
 
     await authService.logout(refreshToken);
     return res.json({ ok: true });
@@ -146,76 +123,66 @@ exports.me = async (req, res, next) => {
   }
 };
 
+// * Request a password reset link by email
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    if (!emailService.isConfigured()) {
+      return res.status(503).json({
+        error: 'Password reset by email is not available. Please contact your coordinator.',
+        code: 'EMAIL_NOT_CONFIGURED',
+      });
+    }
+
+    const { email } = req.body;
+    const user = await authService.findActiveUserByEmail(email);
+    if (user) {
+      sendInBackground('password reset', user.id, async () => {
+        const resetToken = await authService.createPasswordResetToken(user.id);
+        await emailService.sendPasswordResetEmail(user.email, user.name, resetToken);
+      });
+    }
+
+    // ! Same answer whether or not the account exists
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // * Reset password using token
 exports.resetPassword = async (req, res, next) => {
   try {
-    const { token, new_password: newPassword } = req.body;
+    const { token, new_password: newPassword } = req.body ?? {};
 
-    // Input validation with specific error messages
-    if (!token) {
+    if (!token || typeof token !== 'string') {
       return res.status(400).json({
         error: 'Reset token is required',
         code: 'MISSING_TOKEN',
       });
     }
 
-    if (!newPassword) {
+    const parsed = passwordSchema.safeParse(newPassword);
+    if (!parsed.success) {
       return res.status(400).json({
-        error: 'New password is required',
-        code: 'MISSING_PASSWORD',
+        error: parsed.error.issues.map((issue) => issue.message),
+        code: 'INVALID_PASSWORD',
       });
     }
 
-    if (newPassword.length < 6) {
-      return res.status(400).json({
-        error: 'Password must be at least 6 characters long',
-        code: 'PASSWORD_TOO_SHORT',
-      });
-    }
-
-    // Handle password reset VIA SERVICE (following your pattern)
     await authService.resetPasswordWithToken(token, newPassword);
 
-    console.log(
-      `✅ Password reset successful for token: ${token.substring(0, 10)}...`
-    );
-
-    res.json({
+    return res.json({
       message: 'Password reset successfully',
       success: true,
     });
   } catch (err) {
-    console.error(`❌ Password reset failed:`, {
-      error: err.message,
-      token: req.body?.token?.substring(0, 10) + '...',
-      timestamp: new Date().toISOString(),
-    });
-
-    // Handle specific password reset errors
-    if (err.message === 'Invalid or expired reset token') {
-      return res.status(400).json({
-        error:
-          'This password reset link is invalid or has expired. Please request a new password reset.',
-        code: 'INVALID_TOKEN',
+    if (err instanceof ResetTokenError) {
+      return res.status(err.status).json({
+        error: err.message,
+        code: err.code,
         action: 'REQUEST_NEW_RESET',
       });
     }
-
-    if (err.message === 'Token already used') {
-      return res.status(400).json({
-        error:
-          'This password reset link has already been used. Please request a new password reset.',
-        code: 'TOKEN_ALREADY_USED',
-        action: 'REQUEST_NEW_RESET',
-      });
-    }
-
-    // Generic database or server errors
-    return res.status(500).json({
-      error:
-        'An error occurred while resetting your password. Please try again.',
-      code: 'SERVER_ERROR',
-      action: 'RETRY',
-    });
+    next(err);
   }
 };

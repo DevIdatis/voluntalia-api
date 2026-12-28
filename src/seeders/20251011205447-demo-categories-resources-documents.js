@@ -1,5 +1,5 @@
 'use strict';
-const { v4: uuid } = require('uuid');
+const { randomUUID: uuid } = require('crypto');
 
 module.exports = {
   up: async (queryInterface) => {

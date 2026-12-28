@@ -1,8 +1,10 @@
 const documentService = require("../services/documentService");
-const fs = require("fs").promises;
+const { uploadDocumentSchema } = require("../validators/documentValidators");
+const { BadRequestError } = require("../errors/errorTypes");
+const fs = require("fs");
 const path = require("path");
-const https   = require('https');   // usa require('http') si es HTTP
-const url     = require('url');
+const http = require("http");
+const https = require("https");
 
 exports.getAllDocuments = async (req, res, next) => {
   try {
@@ -13,88 +15,110 @@ exports.getAllDocuments = async (req, res, next) => {
   }
 };
 
+// * The title chosen by the user, keeping the extension of the uploaded file
+const buildFilename = (title, file) => {
+  // Multer decodes the name as latin1, which breaks accents
+  const original = Buffer.from(file.originalname, "latin1").toString("utf8");
+  if (!title) return original;
+
+  const extension = path.extname(original);
+  return title.toLowerCase().endsWith(extension.toLowerCase()) ? title : title + extension;
+};
+
 // * Save uploaded file metadata and return the new document record
 exports.saveDocument = async (req, res, next) => {
-  let filePath = null;
   try {
     // ! Ensure a valid file was uploaded
-    console.log(req.customer);
-    if (!req.file)
-      return res.status(400).json({ error: "No file or invalid type" });
-    console.log(req.body);
-    const sub = req.user.sub;
-    filePath = documentService.changePath(req.file.path);
-    const fileToSave = {
-      user_id: sub,
-      filename: req.body.filename || req.file.originalname,
-      description: req.body.description || '',
-      mimetype: req.file.mimetype,
-      storage_path: filePath,
-      category_id: req.body.category_id,
-      type: req.body.type,
-      resource_type_id: req.body.resource_type_id,
-      size: req.file.size,
-      format: req.body.format,
-      tags: req.body.tags || ''
-    };
-    console.log(fileToSave);
+    if (!req.file) throw new BadRequestError("No file or invalid type");
+
+    // Validated here because Multer must parse the form first
+    const parsed = uploadDocumentSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestError(
+        parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(", ")
+      );
+    }
+    const { title, ...metadata } = parsed.data;
+
     // * Persist document info in DB
-    const document = await documentService.saveDocument(fileToSave);
-    res.status(201).json({ document });
+    const document = await documentService.saveDocument({
+      ...metadata,
+      user_id: req.user.sub,
+      filename: buildFilename(title, req.file),
+      mimetype: req.file.mimetype,
+      storage_path: documentService.changePath(req.file.path),
+      size: req.file.size,
+    });
+    const { storage_path: _internal, ...publicFields } = document.toJSON();
+    res.status(201).json({ document: publicFields });
   } catch (err) {
     // ! Clean up leftover file on failure
-    if (filePath) {
-      try {
-        await fs.unlink(filePath);
-      } catch (unlinkErr) {
-        console.error("Error deleting file after failure:", unlinkErr);
-      }
+    if (req.file) {
+      await fs.promises.unlink(req.file.path).catch((unlinkErr) =>
+        console.error("Error deleting file after failure:", unlinkErr.message)
+      );
     }
     next(err);
   }
 };
 
-// * Stream file download for an existing document
+// * Open the file from the uploads folder or, if it is not there, from the file server
+const openFile = async (doc) => {
+  const localPath = documentService.getLocalPath(doc);
+  const stats = localPath && (await fs.promises.stat(localPath).catch(() => null));
+  if (stats?.isFile()) return { stream: fs.createReadStream(localPath), size: stats.size };
+
+  const fileUrl = new URL(doc.storage_path.replace(/\\/g, "/"));
+  const client = fileUrl.protocol === "https:" ? https : http;
+
+  return new Promise((resolve) => {
+    client
+      .get(fileUrl, { timeout: 10000 }, (remote) => {
+        if (remote.statusCode !== 200) {
+          remote.resume();
+          return resolve(null);
+        }
+        resolve({ stream: remote, size: remote.headers["content-length"] });
+      })
+      .on("timeout", function onTimeout() {
+        this.destroy(new Error("File server timeout"));
+      })
+      .on("error", (err) => {
+        console.error("Error reading from the file server:", err.message);
+        resolve(null);
+      });
+  });
+};
+
+// * Stream file download for an existing document (?preview=true does not count as a download)
 exports.downloadDocument = async (req, res, next) => {
   try {
-    const id = req.params.id;
+    const { id } = req.params;
     const doc = await documentService.downloadDocument(id);
-    const fileUrl = doc.storage_path.replace(/\\/g, '/');
+    const file = await openFile(doc);
+    if (!file) {
+      return res.status(502).json({ error: "The file could not be retrieved from storage." });
+    }
 
-    const parsed = new url.URL(fileUrl);
-    const options = {
-      hostname: parsed.hostname,
-      port:     parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-      path:     parsed.pathname + parsed.search,
-      method:   'GET',
-    };
-    console.log(options);
+    // * Only count the download once we know the file will actually be served
+    if (req.query.preview !== "true") {
+      documentService
+        .incrementDownloads(id)
+        .catch((err) => console.error("Failed to increment downloads:", err));
+    }
 
-    const proxyReq = (parsed.protocol === 'https:' ? https : require('http'))
-                      .request(options, (remoteRes) => {
+    res.attachment(doc.filename);
+    res.set("Content-Type", doc.mimetype);
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("Access-Control-Expose-Headers", "Content-Disposition");
+    if (file.size) res.set("Content-Length", file.size);
 
-      if (remoteRes.statusCode !== 200) {
-        return res.status(502).json({ error: 'The file could not be retrieved from storage.' });
-      }
-
-      // * Only count the download once we know the file will actually be served
-      documentService.incrementDownloads(id).catch((err) => console.error('Failed to increment downloads:', err));
-
-      res.set('Content-Type', remoteRes.headers['content-type'] || doc.mimetype);
-
-      const safeName = encodeURIComponent(doc.filename).replace(/['"]/g, '');
-      res.set('Content-Disposition', `attachment; filename="${safeName}"`);
-
-      if (remoteRes.headers['content-length']) {
-        res.set('Content-Length', remoteRes.headers['content-length']);
-      }
-
-      res.set('Access-Control-Expose-Headers', 'Content-Disposition');
-
-      remoteRes.pipe(res);
+    file.stream.on("error", (err) => {
+      console.error("Error while sending a document:", err.message);
+      res.destroy();
     });
-    proxyReq.on('error', next);   // si falla la conexión
-    proxyReq.end();
+    res.on("close", () => file.stream.destroy());
+    file.stream.pipe(res);
   } catch (err) {
     next(err);
   }
@@ -107,8 +131,8 @@ exports.getCategories = async (req, res, next) => {
     res.status(200).json({ categories });
   } catch (err) {
     next(err);
-  } 
-}
+  }
+};
 
 // * Fetch all document types
 exports.getTypes = async (req, res, next) => {
@@ -117,15 +141,13 @@ exports.getTypes = async (req, res, next) => {
     res.status(200).json({ types });
   } catch (err) {
     next(err);
-  } 
+  }
 };
 
 exports.deleteDocument = async (req, res, next) => {
   try {
-    const id = req.params.id;
-    await documentService.deleteDocument(id);
-
-    res.json({ message: 'resource delete' });
+    await documentService.deleteDocument(req.params.id);
+    res.json({ message: "resource delete" });
   } catch (err) {
     next(err);
   }

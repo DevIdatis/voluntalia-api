@@ -4,8 +4,10 @@ const validate = require('../middleware/validate');
 const { createWorklogSchema, updateWorklogSchema, updateStatusSchema } = require('../validators/worklogValidators');
 const { create, me, getWorkByUser, deleteWorklog, update, updateStatus } = require('../controllers/worklogController');
 const roles = require('../constants/roles');
+const uuidParam = require('../middleware/uuidParam');
 
 const router = express.Router();
+router.param('id', uuidParam);
 
 // * Log new work entry (own record)
 router.post('/create', requireAuth, validate(createWorklogSchema), create);

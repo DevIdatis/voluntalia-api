@@ -3,7 +3,6 @@ const notificationService = require('../services/notificationService');
 exports.send = async(req, res, next) => {
     try {
         const { message, receiver_id } = req.body;
-        if (!message) return res.status(400).json({ error: 'Message required' });    
         const senderId = req.user.sub;
         if (!receiver_id) {
             const {count} = await notificationService.sendAllVolunteer(senderId, message);

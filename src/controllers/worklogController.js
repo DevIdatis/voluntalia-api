@@ -7,8 +7,8 @@ exports.create = async (req, res, next) => {
         const { activity, week_start, hours, notes } = req.body;
 
         const sub = req.user.sub;
-        let activityId = undefined;
-        if (activity) activityId = activity.id;
+        // * undefined keeps the current activity, null removes it
+        const activityId = activity === null ? null : activity?.id;
 
         const worklog = await worklogService.create(sub, activityId, week_start, hours, notes);
         res.status(201).json({ worklog });
@@ -23,8 +23,8 @@ exports.update = async (req, res, next) => {
         const { id } = req.params;
         const { activity, week_start, hours, notes } = req.body;
 
-        let activityId = undefined;
-        if (activity) activityId = activity.id;
+        // * undefined keeps the current activity, null removes it
+        const activityId = activity === null ? null : activity?.id;
 
         await worklogService.update(id, req.user, activityId, week_start, hours, notes);
         res.status(200).json({ ok: true });

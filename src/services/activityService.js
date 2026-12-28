@@ -1,15 +1,22 @@
-const { VOLUNTEER } = require('../constants/roles');
+const { COORDINATOR } = require('../constants/roles');
 const { NotFoundError } = require('../errors/errorTypes');
 const { Activity, User } = require('../models');
-const sequelize = require('sequelize');
+
+const findActivity = async (id) => {
+  const activity = await Activity.findByPk(id);
+  if (!activity) throw new NotFoundError('Activity not found');
+  return activity;
+};
 
 // * Create a new activity (coordinator only)
 exports.create = async (title, description, date, sub) => {
   return await Activity.create({ title, description, date, created_by: sub });
 };
 
-// * Fetch all activities with creator name
-exports.getAll = async () => {
+// * Fetch all activities with creator name.
+// The volunteers' personal data is only returned to coordinators.
+exports.getAll = async (requestingUser) => {
+  const canSeeVolunteers = requestingUser.role === COORDINATOR;
   const activities = await Activity.findAll({
     attributes: ['id', 'title', 'description', 'date', 'created_at'],
     include: [
@@ -35,36 +42,39 @@ exports.getAll = async () => {
     date: n.date,
     created_name: n.creator?.name ?? null,
     total_volunteers: (n.volunteers || []).length,
-    volunteers: (n.volunteers || []).map((v) => ({
-      id: v.id,
-      name: v.name,
-      email: v.email,
-    })),
+    ...(canSeeVolunteers && {
+      volunteers: (n.volunteers || []).map((v) => ({
+        id: v.id,
+        name: v.name,
+        email: v.email,
+      })),
+    }),
   }));
 };
 
 // ? Update activity details by ID
 exports.update = async (title, description, date, id) => {
-  await Activity.update({ title, description, date }, { where: { id } });
+  const activity = await findActivity(id);
+  return await activity.update({ title, description, date });
 };
 
 // ! Delete an activity by ID
 exports.deleteActivity = async (id) => {
-  await Activity.destroy({ where: { id } });
+  const activity = await findActivity(id);
+  await activity.destroy();
 };
 
 // ! Add a volunteer to an activity (keeps any already assigned)
 exports.assignActivity = async (id, volunteer_id) => {
-  const activity = await Activity.findByPk(id);
-  if (!activity) throw new NotFoundError('Activity not found');
-  await activity.addVolunteer(volunteer_id);
+  const activity = await findActivity(id);
+  const volunteer = await User.findByPk(volunteer_id, { attributes: ['id'] });
+  if (!volunteer) throw new NotFoundError('Volunteer not found');
+  await activity.addVolunteer(volunteer);
 };
 
 // ! Remove a specific volunteer from an activity
 exports.unassignActivity = async (id, volunteer_id) => {
-  const activity = await Activity.findByPk(id);
-  if (!activity) throw new NotFoundError('Activity not found');
-
+  const activity = await findActivity(id);
   await activity.removeVolunteer(volunteer_id);
 };
 
@@ -74,9 +84,11 @@ exports.getVolunteersByActivity = async (id) => {
     include: {
       association: 'volunteers',
       attributes: ['id', 'name', 'email'],
+      through: { attributes: [] },
     },
   });
 
-  // ? Return empty array if no volunteers
-  return activity?.volunteers ?? [];
+  if (!activity) throw new NotFoundError('Activity not found');
+
+  return activity.volunteers;
 };

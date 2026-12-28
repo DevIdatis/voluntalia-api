@@ -1,12 +1,13 @@
 const { z } = require('zod');
+const { uuid, calendarDate } = require('./common');
 
 const activitySchema = z
-  .object({ id: z.string() })
+  .object({ id: uuid })
   .nullable()
   .optional();
 
 const baseWorklogSchema = {
-  week_start: z.string().trim().min(1, 'week_start is required'),
+  week_start: calendarDate,
   hours: z
     .number('hours must be a number')
     .positive('hours must be greater than 0')

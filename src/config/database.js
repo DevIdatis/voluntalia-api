@@ -20,6 +20,7 @@
 //   },
 // };
 const path = require('path');
+const { ConnectionError } = require('sequelize');
 // Cargar las variables de entorno del archivo .env
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env')});
 
@@ -60,9 +61,18 @@ const baseConfig = {
   logging: console.log,
 };
 
+// Reintentar solo fallos de conexión: sin `match` se reintenta cualquier error
+// de SQL y una petición con datos inválidos queda bloqueada cerca de un minuto.
+const localConfig = {
+  ...baseConfig,
+  retry: { ...baseConfig.retry, match: [ConnectionError] },
+  // Las consultas contienen datos personales: solo se registran si se pide.
+  logging: process.env.DB_LOGGING === 'true' ? console.log : false,
+};
+
 module.exports = {
-  development: { ...baseConfig },
-  test: { ...baseConfig },
+  development: { ...localConfig },
+  test: { ...localConfig },
   production: {
     ...baseConfig,
     dialectOptions: { ssl: { rejectUnauthorized: false} },

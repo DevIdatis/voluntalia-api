@@ -1,0 +1,299 @@
+const { after, before, describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const h = require('./helpers');
+const { Category } = require('../src/models');
+
+const { request, createSession, MISSING_ID } = h;
+let coordinator;
+let volunteer;
+
+before(async () => {
+  await h.start();
+  coordinator = await createSession('COORDINATOR');
+  volunteer = await createSession();
+});
+after(h.stop);
+
+const asCoordinator = (method, url, body) => request(method, url, { token: coordinator.token, body });
+const asVolunteer = (method, url, body) => request(method, url, { token: volunteer.token, body });
+const createActivity = async () =>
+  (await asCoordinator('POST', '/activity/create', { title: 'Activity', date: '2099-05-04' })).data.activity;
+
+describe('access control', () => {
+  const coordinatorOnly = [
+    ['GET', '/users'],
+    ['PUT', `/users/${MISSING_ID}`],
+    ['PATCH', `/users/${MISSING_ID}/toggle-status`],
+    ['POST', '/activity/create'],
+    ['PUT', `/activity/${MISSING_ID}`],
+    ['DELETE', `/activity/${MISSING_ID}`],
+    ['POST', `/activity/${MISSING_ID}/assign`],
+    ['GET', `/activity/${MISSING_ID}/volunteers`],
+    ['POST', '/skill/create'],
+    ['DELETE', `/skill/delete/${MISSING_ID}`],
+    ['POST', '/notification/send'],
+    ['POST', '/document/upload'],
+    ['DELETE', `/document/${MISSING_ID}`],
+    ['GET', `/worklog/user/${MISSING_ID}`],
+    ['PATCH', `/worklog/${MISSING_ID}/status`],
+  ];
+  for (const [method, url] of coordinatorOnly) {
+    it(`${method} ${url} is coordinator-only`, async () => {
+      assert.equal((await request(method, url)).status, 401);
+      assert.equal((await asVolunteer(method, url)).status, 403);
+    });
+  }
+
+  it('requires a session to list skills', async () => {
+    assert.equal((await request('GET', '/skill')).status, 401);
+  });
+});
+
+describe('errors', () => {
+  it('answers malformed ids and unknown routes quickly with a client error', async () => {
+    const startedAt = Date.now();
+    assert.equal((await asCoordinator('PUT', '/activity/abc', { title: 'x' })).status, 400);
+    assert.equal((await asVolunteer('GET', '/document/abc/download')).status, 400);
+    assert.equal((await asVolunteer('GET', '/nope')).status, 404);
+    assert.ok(Date.now() - startedAt < 2000);
+  });
+
+  it('does not retry SQL errors', async () => {
+    const { sequelize } = require('../src/models');
+    const startedAt = Date.now();
+    await assert.rejects(sequelize.query("select 'abc'::uuid"));
+    assert.ok(Date.now() - startedAt < 1000);
+  });
+});
+
+describe('activities', () => {
+  it('creates, updates and deletes', async () => {
+    const activity = await createActivity();
+    assert.equal(activity.date, '2099-05-04');
+
+    const updated = await asCoordinator('PUT', `/activity/${activity.id}`, { date: '2099-06-01' });
+    assert.equal(updated.data.activity.date, '2099-06-01');
+    assert.equal(updated.data.activity.title, 'Activity');
+
+    assert.equal((await asCoordinator('DELETE', `/activity/${activity.id}`)).status, 200);
+    assert.equal((await asCoordinator('DELETE', `/activity/${activity.id}`)).status, 404);
+  });
+
+  it('validates the date and the volunteer', async () => {
+    const { status } = await asCoordinator('POST', '/activity/create', { title: 'x', date: '2026-02-31' });
+    assert.equal(status, 400);
+
+    const activity = await createActivity();
+    const assign = (volunteer_id) =>
+      asCoordinator('POST', `/activity/${activity.id}/assign`, { volunteer_id });
+    assert.equal((await assign(MISSING_ID)).status, 404);
+    assert.equal((await assign(volunteer.id)).status, 200);
+  });
+
+  it('shows the volunteers only to coordinators', async () => {
+    const activity = await createActivity();
+    await asCoordinator('POST', `/activity/${activity.id}/assign`, { volunteer_id: volunteer.id });
+    const find = ({ data }) => data.activities.find((a) => a.id === activity.id);
+
+    assert.equal(find(await asCoordinator('GET', '/activity')).volunteers[0].email, volunteer.email);
+    const seenByVolunteer = find(await asVolunteer('GET', '/activity'));
+    assert.equal(seenByVolunteer.volunteers, undefined);
+    assert.equal(seenByVolunteer.total_volunteers, 1);
+  });
+});
+
+describe('worklogs', () => {
+  const create = (body) => asVolunteer('POST', '/worklog/create', { week_start: '2026-12-21', hours: 2, notes: 'n', ...body });
+  const review = (id, status) => asCoordinator('PATCH', `/worklog/${id}/status`, { status });
+  const find = async (id) => (await asVolunteer('GET', '/worklog/me')).data.worklog.find((w) => w.id === id);
+
+  it('locks approved entries for their owner', async () => {
+    const { id } = (await create()).data.worklog;
+    await review(id, 'approved');
+    assert.equal((await asVolunteer('PUT', `/worklog/${id}`, { hours: 100 })).status, 409);
+    assert.equal((await asVolunteer('DELETE', `/worklog/${id}`)).status, 409);
+    assert.equal((await find(id)).hours, 2);
+  });
+
+  it('sends a corrected rejected entry back for review', async () => {
+    const { id } = (await create()).data.worklog;
+    await review(id, 'rejected');
+    assert.equal((await asVolunteer('PUT', `/worklog/${id}`, { hours: 3 })).status, 200);
+    assert.equal((await find(id)).status, 'pending');
+  });
+
+  it('keeps or removes the activity as requested', async () => {
+    const activity = await createActivity();
+    const { id } = (await create({ activity: { id: activity.id } })).data.worklog;
+    await asVolunteer('PUT', `/worklog/${id}`, { hours: 3 });
+    assert.equal((await find(id)).activity.id, activity.id);
+    await asVolunteer('PUT', `/worklog/${id}`, { activity: null });
+    assert.equal((await find(id)).activity, null);
+  });
+
+  it('protects the entries of other users and validates the data', async () => {
+    const { id } = (await create()).data.worklog;
+    const other = await createSession();
+    assert.equal((await request('PUT', `/worklog/${id}`, { token: other.token, body: { hours: 1 } })).status, 403);
+    assert.equal((await request('DELETE', `/worklog/${id}`, { token: other.token })).status, 403);
+    assert.equal((await create({ week_start: 'nope' })).status, 400);
+    assert.equal((await create({ hours: 0 })).status, 400);
+    assert.equal((await create({ activity: { id: MISSING_ID } })).status, 404);
+  });
+});
+
+describe('users and skills', () => {
+  const createSkill = async (name = randomUUID()) => asCoordinator('POST', '/skill/create', { name });
+
+  it('stores skills and counts hours without the rejected ones', async () => {
+    const user = await createSession();
+    const skill = (await createSkill()).data.skill;
+    const update = (body) => asCoordinator('PUT', `/users/${user.id}`, body);
+    await update({ city: 'Bilbao', skills: [skill.id] });
+
+    for (const [hours, status] of [[2, 'approved'], [2, 'pending'], [5, 'rejected']]) {
+      const { data } = await request('POST', '/worklog/create', {
+        token: user.token,
+        body: { week_start: '2026-12-21', hours },
+      });
+      await asCoordinator('PATCH', `/worklog/${data.worklog.id}/status`, { status });
+    }
+
+    const listed = (await asCoordinator('GET', '/users')).data.users.find((u) => u.id === user.id);
+    assert.equal(listed.city, 'Bilbao');
+    assert.deepEqual(listed.skills, [{ id: skill.id, name: skill.name }]);
+    assert.equal(listed.totalWorkHours, 4);
+
+    await update({ city: 'Madrid' });
+    const me = await request('GET', '/auth/me', { token: user.token });
+    assert.equal(me.data.user.skills.length, 1, 'omitting skills must keep them');
+  });
+
+  it('lets users edit their own profile but not their role', async () => {
+    const user = await createSession();
+    const { status } = await request('PUT', '/users/me', {
+      token: user.token,
+      body: { name: 'Renamed', role: 'COORDINATOR', is_active: false },
+    });
+    assert.equal(status, 200);
+    const { data } = await request('GET', '/auth/me', { token: user.token });
+    assert.deepEqual([data.user.name, data.user.role, data.user.is_active], ['Renamed', 'VOLUNTEER', true]);
+  });
+
+  it('keeps skill names unique and answers 404 for missing ones', async () => {
+    const name = randomUUID();
+    const { id } = (await createSkill(name)).data.skill;
+    assert.equal((await createSkill(name.toUpperCase())).status, 409);
+    assert.equal((await asCoordinator('PUT', `/skill/update/${id}`, { name: name.toUpperCase() })).status, 200);
+    const { status } = await asCoordinator('POST', `/skill/${MISSING_ID}/unassign`, { volunteer_id: volunteer.id });
+    assert.equal(status, 404);
+  });
+});
+
+describe('notifications', () => {
+  it('reaches one user, who can mark it as read', async () => {
+    const message = randomUUID();
+    const sent = await asCoordinator('POST', '/notification/send', { message, receiver_id: volunteer.id });
+    assert.equal(sent.status, 201);
+
+    const find = async () => (await asVolunteer('GET', '/notification')).data.data.find((n) => n.message === message);
+    const { id, sender_name: sender } = await find();
+    assert.equal(sender, 'Test COORDINATOR');
+    assert.equal((await asCoordinator('PATCH', `/notification/${id}/read`)).status, 404);
+    assert.equal((await asVolunteer('PATCH', `/notification/${id}/read`)).status, 200);
+    assert.equal((await find()).is_read, true);
+  });
+
+  it('reaches every active volunteer and rejects unknown receivers', async () => {
+    const message = randomUUID();
+    assert.equal((await asCoordinator('POST', '/notification/send', { message })).data.broadcast, true);
+    const { data } = await asVolunteer('GET', '/notification');
+    assert.ok(data.data.some((n) => n.message === message));
+
+    const unknown = await asCoordinator('POST', '/notification/send', { message, receiver_id: MISSING_ID });
+    assert.equal(unknown.status, 404);
+  });
+});
+
+describe('documents', () => {
+  const upload = (fields = {}, folder = 'docs', type = 'text/plain') => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+    form.append('file', new Blob(['content'], { type }), 'informe año.txt');
+    return request('POST', `/document/upload?folder=${encodeURIComponent(folder)}`, { token: coordinator.token, form });
+  };
+  const storedFiles = () =>
+    fs.readdirSync(process.env.PIVOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length;
+
+  it('uploads, downloads, counts and deletes', async () => {
+    const category = await Category.create({ name: randomUUID() });
+    const before = storedFiles();
+    const { status, data } = await upload({ title: 'Guía €', category_id: category.id, resource_type_id: '', tags: '["a"]' });
+    assert.equal(status, 201);
+    assert.equal(data.document.filename, 'Guía €.txt');
+    assert.equal(data.document.storage_path, undefined);
+    assert.equal(storedFiles(), before + 1);
+
+    const url = `/document/${data.document.id}`;
+    await asVolunteer('GET', `${url}/download?preview=true`);
+    const download = await asVolunteer('GET', `${url}/download`);
+    assert.equal(download.data, 'content');
+    assert.match(download.headers.get('content-disposition'), /^attachment;.*filename\*=UTF-8''Gu%C3%ADa%20%E2%82%AC\.txt/);
+
+    const listed = (await asVolunteer('GET', '/document')).data.documents.find((d) => d.id === data.document.id);
+    assert.equal(listed.storage_path, undefined);
+    assert.equal(listed.downloads, 1);
+
+    assert.equal((await asCoordinator('DELETE', url)).status, 200);
+    assert.equal(storedFiles(), before);
+    assert.equal((await asVolunteer('GET', `${url}/download`)).status, 404);
+  });
+
+  it('keeps the original name, accents included, when there is no title', async () => {
+    assert.equal((await upload()).data.document.filename, 'informe año.txt');
+  });
+
+  it('never writes outside the uploads folder', async () => {
+    const parent = path.dirname(process.env.PIVOT);
+    for (const folder of ['../escape', '..', 'a/b', '..\\escape', 'C:']) {
+      assert.equal((await upload({}, folder)).status, 400);
+    }
+    assert.equal(fs.existsSync(path.join(parent, 'escape')), false);
+  });
+
+  it('rejects invalid data without leaving files behind', async () => {
+    const before = storedFiles();
+    assert.equal((await upload({ tags: 'not json' })).status, 400);
+    assert.equal((await upload({ category_id: MISSING_ID })).status, 400);
+    assert.equal((await upload({}, 'docs', 'text/html')).status, 400);
+    assert.equal((await asCoordinator('POST', '/document/upload')).status, 400);
+    assert.equal(storedFiles(), before);
+  });
+
+  it('answers 502 when the file no longer exists', async () => {
+    const { data } = await upload({}, 'lost');
+    fs.rmSync(path.join(process.env.PIVOT, 'lost'), { recursive: true });
+    assert.equal((await asVolunteer('GET', `/document/${data.document.id}/download`)).status, 502);
+  });
+});
+
+describe('preferences and dashboard', () => {
+  it('stores partial preferences', async () => {
+    await asVolunteer('PUT', '/users/me/preferences', { language: 'es' });
+    const { data } = await asVolunteer('GET', '/users/me/preferences');
+    assert.equal(data.preferences.language, 'es');
+    assert.equal(data.preferences.email_notifications, true);
+  });
+
+  it('counts the hours of the current month', async () => {
+    const stats = async () => (await asVolunteer('GET', '/dashboard/stats')).data;
+    const before = await stats();
+    const now = new Date();
+    const week_start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    await asVolunteer('POST', '/worklog/create', { week_start, hours: 1.5 });
+    assert.equal((await stats()).hoursThisMonth, Math.round((before.hoursThisMonth + 1.5) * 10) / 10);
+  });
+});

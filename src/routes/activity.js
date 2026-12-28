@@ -10,17 +10,25 @@ const {
   unassignActivity,
 } = require('../controllers/activityController');
 const roles = require('../constants/roles');
+const validate = require('../middleware/validate');
+const uuidParam = require('../middleware/uuidParam');
+const {
+  createActivitySchema,
+  updateActivitySchema,
+  volunteerSchema,
+} = require('../validators/activityValidators');
 
 const router = express.Router();
+router.param('id', uuidParam);
 
 // ! Coordinator-only: create a new activity
-router.post('/create', requireAuth, authorizeRoles(roles.COORDINATOR), create);
+router.post('/create', requireAuth, authorizeRoles(roles.COORDINATOR), validate(createActivitySchema), create);
 
 // * Fetch all activities (any authenticated user)
 router.get('/', requireAuth, getAllActivities);
 
 // ! Coordinator-only: update an existing activity
-router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), update);
+router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateActivitySchema), update);
 
 // ! Coordinator-only: delete an activity
 router.delete(
@@ -35,6 +43,7 @@ router.post(
   '/:id/assign',
   requireAuth,
   authorizeRoles(roles.COORDINATOR),
+  validate(volunteerSchema),
   assignActivity
 );
 
@@ -43,10 +52,11 @@ router.post(
   '/:id/unassign',
   requireAuth,
   authorizeRoles(roles.COORDINATOR),
+  validate(volunteerSchema),
   unassignActivity
 );
 
-// * List all volunteers for a specific activity
-router.get('/:id/volunteers', requireAuth, getVolunteersByActivity);
+// ! Coordinator-only: list all volunteers for a specific activity
+router.get('/:id/volunteers', requireAuth, authorizeRoles(roles.COORDINATOR), getVolunteersByActivity);
 
 module.exports = router;
