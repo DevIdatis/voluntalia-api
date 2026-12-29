@@ -1,33 +1,23 @@
-# Etapa 1: Build
-FROM node:20-alpine AS build
-
-# Instalar dependencias de compilación necesarias
-RUN apk add --no-cache python3 make g++
-
+FROM node:24-alpine AS base
 WORKDIR /app
-
-# Copiar package.json y package-lock.json primero (para cache de Docker)
 COPY package*.json ./
 
-# Instalar todas las dependencias (dev y prod)
-RUN npm install
+# Migraciones y datos de referencia: necesita sequelize-cli, que no va en producción
+FROM base AS migrate
+RUN npm ci
+COPY .sequelizerc ./
+COPY src ./src
+USER node
+CMD ["sh", "-c", "npx sequelize-cli db:migrate && npx sequelize-cli db:seed:all"]
 
-# Copiar el resto del código
-COPY . .
-
-# Etapa 2: Producción
-FROM node:20-alpine AS prod
-
-WORKDIR /app
-
-# Copiar solo las dependencias de producción desde la etapa de build
-COPY --from=build /app/node_modules ./node_modules
-
-# Copiar el código fuente
-COPY --from=build /app ./
-
-# Exponer puerto de la API
-EXPOSE 5000
-
-# Comando para iniciar la API
-CMD ["npm", "start"]
+# API
+FROM base AS prod
+ENV NODE_ENV=production
+RUN npm ci --omit=dev
+COPY scripts ./scripts
+COPY src ./src
+# El volumen de archivos hereda este propietario la primera vez que se crea
+RUN mkdir -p /data/files && chown node:node /data/files
+USER node
+EXPOSE 4000
+CMD ["node", "src/app.js"]

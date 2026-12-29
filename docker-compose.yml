@@ -1,16 +1,100 @@
+# Despliegue completo: base de datos, API y web. Pasos en README.md.
+# Necesita el repositorio del frontend en ../voluntalia (o en WEB_PATH).
+# Los valores salen de .env, o del archivo indicado con --env-file.
+name: voluntalia
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PGHOST: db
+  PGPORT: 5432
+  PGDATABASE: ${PGDATABASE:-voluntalia}
+  PGUSER: ${PGUSER:-postgres}
+  PGPASSWORD: ${PGPASSWORD:?Define PGPASSWORD}
+
 services:
-  api:
-    build: .
-    env_file:
-      - .env
+  db:
+    image: postgres:19
+    restart: unless-stopped
     environment:
-      PGHOST: voluntalia-db
-      PGPORT: 5432
+      POSTGRES_DB: ${PGDATABASE:-voluntalia}
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Define PGPASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql
+      - ./docker/db-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # Por TCP: durante la primera inicialización solo escucha en el socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Paso explícito: docker compose run --rm migrate
+  migrate:
+    build:
+      context: .
+      target: migrate
+    profiles: [tools]
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Sin puerto publicado: solo se llega a través de Nginx
+  api:
+    build:
+      context: .
+      target: prod
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      PORT: 4000
+      # Proxies delante de la API: 1 es el Nginx de la web. Suma uno por cada proxy más
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORS_ORIGINS: ${FRONTEND_URL:-http://localhost:8081}
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Define ACCESS_TOKEN_SECRET}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-1h}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Define REFRESH_TOKEN_SECRET}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-30d}
+      PIVOT: /data/files
+      FILES_PATH: http://file-server/files
+      FRONTEND_URL: ${FRONTEND_URL:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SENDGRID_FROM_EMAIL: ${SENDGRID_FROM_EMAIL:-}
+      EMAIL_RATE_LIMIT_MAX: ${EMAIL_RATE_LIMIT_MAX:-5}
+      EMAIL_RATE_LIMIT_WINDOW_MINUTES: ${EMAIL_RATE_LIMIT_WINDOW_MINUTES:-15}
+    volumes:
+      - files:/data/files
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  web:
+    build: ${WEB_PATH:-../voluntalia}
+    restart: unless-stopped
     ports:
-      - "${PORT}:${PORT}"
-    networks:
-      - voluntalia_net
+      # HTTP sin cifrar: solo en este equipo, para poner delante un proxy con HTTPS
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8081}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  db_data:
+  files:
 
 networks:
-  voluntalia_net:
-    external: true
+  default:
+    name: voluntalia_net

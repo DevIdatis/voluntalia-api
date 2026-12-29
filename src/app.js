@@ -29,6 +29,9 @@ const allowedOrigins = (process.env.CORS_ORIGINS || '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+// * For container healthchecks: before the logger so it does not fill the logs
+app.get('/health', (_req, res) => res.json({ ok: true }));
+
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true, credentials: true }));
 app.use(express.json());
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev')); // * Useful for viewing HTTP requests via console

@@ -1,4 +1,4 @@
-// Creates the first coordinator. Public registration only creates volunteers.
+// Creates the first coordinator. After that, coordinators create the other accounts.
 // Usage: COORDINATOR_NAME, COORDINATOR_EMAIL and COORDINATOR_PASSWORD in the
 // environment, then `npm run create-coordinator`.
 const { registerSchema } = require('../src/validators/authValidators');

@@ -219,10 +219,10 @@ describe('notifications', () => {
 });
 
 describe('documents', () => {
-  const upload = (fields = {}, folder = 'docs', type = 'text/plain') => {
+  const upload = (fields = {}, folder = 'docs', type = 'text/plain', content = 'content') => {
     const form = new FormData();
     Object.entries(fields).forEach(([key, value]) => form.append(key, value));
-    form.append('file', new Blob(['content'], { type }), 'informe año.txt');
+    form.append('file', new Blob([content], { type }), 'informe año.txt');
     return request('POST', `/document/upload?folder=${encodeURIComponent(folder)}`, { token: coordinator.token, form });
   };
   const storedFiles = () =>
@@ -271,6 +271,23 @@ describe('documents', () => {
     assert.equal((await upload({}, 'docs', 'text/html')).status, 400);
     assert.equal((await asCoordinator('POST', '/document/upload')).status, 400);
     assert.equal(storedFiles(), before);
+  });
+
+  it('rejects content that does not match the declared type', async () => {
+    const before = storedFiles();
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    for (const [type, content] of [
+      ['application/pdf', '<script>alert(1)</script>'],
+      ['image/png', 'GIF89a'],
+      ['text/plain', Buffer.from([0x4d, 0x5a, 0x00, 0x01])],
+      [docx, 'plain text'],
+    ]) {
+      assert.equal((await upload({}, 'docs', type, content)).status, 400, type);
+    }
+    assert.equal(storedFiles(), before);
+
+    assert.equal((await upload({}, 'docs', 'application/pdf', '%PDF-1.7')).status, 201);
+    assert.equal((await upload({}, 'docs', docx, Buffer.from([0x50, 0x4b, 0x03, 0x04]))).status, 201);
   });
 
   it('answers 502 when the file no longer exists', async () => {

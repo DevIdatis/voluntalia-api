@@ -1,10 +1,16 @@
 node_modules
 npm-debug.log
 Dockerfile
+docker-compose.yml
 .dockerignore
 .git
+.gitattributes
 .gitignore
-tests
+test
+uploads
+src/uploads
+*.md
+*.postman_collection.json
 .env
 .env.*
 !.env.example

@@ -16,7 +16,7 @@ Su propósito es servir como base para aplicaciones que requieran registrar, aut
 ## ⚙️ Requisitos previos
 Antes de iniciar, asegúrate de tener instalado:
 
-1. [Node.js](https://nodejs.org/) (v20.17.0)  
+1. [Node.js](https://nodejs.org/) (v24)  
 2. [Docker Desktop](https://www.docker.com/products/docker-desktop/)  
 3. [Git](https://git-scm.com/)  
 
@@ -38,16 +38,44 @@ cp .env.example .env
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-## 🚀 Levantar todo el stack con un solo comando (alternativa)
+## 🚀 Despliegue completo con Docker
 
-Si prefieres no configurar cada pieza por separado, hay un `docker-compose.yml` en la raíz del workspace (un nivel por encima de este repo) que levanta Postgres, la API, el frontend y el servidor de archivos juntos, con la red interna ya resuelta:
+`docker-compose.yml` levanta PostgreSQL, la API y la web. El repositorio del frontend debe estar en `../voluntalia` (o en la ruta que indiques en `WEB_PATH`).
+
+1. Crea `.env.deploy` a partir de `.env.example`, con secretos y contraseña propios. No reutilices el `.env` de desarrollo. Git lo ignora.
+
+   | Variable | Uso |
+   |---|---|
+   | `PGPASSWORD`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET` | Obligatorias |
+   | `FRONTEND_URL` | Dirección pública de la web. Por defecto, `http://localhost:8081` |
+   | `WEB_PORT`, `WEB_BIND` | Puerto e interfaz de la web. Por defecto, `8081` y `127.0.0.1` |
+   | `TRUST_PROXY` | Proxies delante de la API. `1` es el Nginx de la web; `2` si añades otro delante para HTTPS |
+
+   Si defines `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` y `FRONTEND_URL`, se envían correos reales.
+
+2. Crea las tablas y los datos de referencia. Repítelo al actualizar a una versión con migraciones nuevas:
+   ```bash
+   docker compose --env-file .env.deploy run --rm --build migrate
+   ```
+
+3. Arranca:
+   ```bash
+   docker compose --env-file .env.deploy up -d --build --wait
+   ```
+
+4. La primera vez, crea el primer coordinador:
+   ```bash
+   docker compose --env-file .env.deploy run --rm -e COORDINATOR_NAME="Nombre" -e COORDINATOR_EMAIL="correo@ejemplo.org" -e COORDINATOR_PASSWORD="..." api npm run create-coordinator
+   ```
+
+La web queda en `http://localhost:8081`, solo accesible desde ese equipo porque es HTTP sin cifrar. Para publicarla, pon delante un proxy con HTTPS que envíe `X-Forwarded-For` y usa `TRUST_PROXY=2`. La API y la base no publican puertos.
+
+**Copias de seguridad.** Los datos están en los volúmenes `voluntalia_db_data` y `voluntalia_files`; `docker compose down -v` los borra. Para copiarlos (en PowerShell 5, usa `cmd /c` para la primera orden: su `>` estropea los archivos binarios):
 
 ```bash
-cd ..
-docker-compose up --build
+docker compose --env-file .env.deploy exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > voluntalia.dump
+docker compose --env-file .env.deploy cp api:/data/files ./copia-archivos
 ```
-
-El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue siendo válida si prefieres levantar cada pieza por separado o correr la API en local con `npm run dev`.
 
 ## 🐘 Configuración de PostgreSQL con Docker (manual)
 
@@ -55,7 +83,7 @@ El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue sie
 2. Abre una terminal y ejecuta el siguiente comando para levantar un contenedor de PostgreSQL en el puerto `5432`:
 
    ```bash
-   docker run --name voluntalia-db      -e POSTGRES_USER=postgres      -e POSTGRES_PASSWORD=masterkey      -e POSTGRES_DB=voluntalia-test      -p 5432:5432      -d postgres
+   docker run --name voluntalia-db      -e POSTGRES_USER=postgres      -e POSTGRES_PASSWORD=masterkey      -e POSTGRES_DB=voluntalia-test      -p 127.0.0.1:5432:5432      -v voluntalia_dev_data:/var/lib/postgresql      -d postgres:19
    ```
 
    📌 Esto creará una base de datos llamada `voluntalia-test` lista para conectarse desde la API.
@@ -104,7 +132,7 @@ El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue sie
 Las pruebas escriben datos, así que usan su propia base de datos. Su nombre debe terminar en `_autotest`; con otro nombre no se ejecutan.
 
 ```bash
-docker run --name voluntalia-autotest-pg -e POSTGRES_PASSWORD=autotest -e POSTGRES_DB=voluntalia_autotest -p 127.0.0.1:55432:5432 -d postgres
+docker run --name voluntalia-autotest-pg -e POSTGRES_PASSWORD=autotest -e POSTGRES_DB=voluntalia_autotest -p 127.0.0.1:55432:5432 -d postgres:19
 docker exec voluntalia-autotest-pg psql -U postgres -d voluntalia_autotest -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'
 PGHOST=127.0.0.1 PGPORT=55432 PGDATABASE=voluntalia_autotest PGUSER=postgres PGPASSWORD=autotest npx sequelize-cli db:migrate
 npm test
@@ -124,7 +152,7 @@ Nosotros ya tenemos configuraciones para esto, las podéis crear vosotros o nos 
 
 ### &nbsp;&nbsp;&nbsp;&nbsp; 📂 Manage files
 
-Tenemos un archivo de configuracion y guia paso a paso `Manage_files_configuration.md` donde se explica como crear el contenedor y la estructura de cada uno de los archivos para despachar archivos en la aplicación
+`Manage_files_configuration.md` explica dónde se guardan los archivos subidos y cómo se entregan.
 
 ### &nbsp;&nbsp;&nbsp;&nbsp; 📮 Postman
 

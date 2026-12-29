@@ -1,6 +1,7 @@
 const documentService = require("../services/documentService");
 const { uploadDocumentSchema } = require("../validators/documentValidators");
 const { BadRequestError } = require("../errors/errorTypes");
+const matchesFileType = require("../utils/matchesFileType");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -37,6 +38,9 @@ exports.saveDocument = async (req, res, next) => {
       throw new BadRequestError(
         parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(", ")
       );
+    }
+    if (!(await matchesFileType(req.file.path, req.file.mimetype))) {
+      throw new BadRequestError("The file content does not match its type");
     }
     const { title, ...metadata } = parsed.data;
 
