@@ -6,7 +6,8 @@
     "test": "node --test",
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
-    "create-coordinator": "node scripts/create-coordinator.js"
+    "create-coordinator": "node scripts/create-coordinator.js",
+    "seed:demo": "sequelize-cli db:seed:all --seeders-path src/seeders-demo"
   },
   "keywords": [],
   "author": "",

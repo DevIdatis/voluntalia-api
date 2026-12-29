@@ -74,14 +74,19 @@ El resto de esta guía (pasos manuales de Postgres, migraciones, etc.) sigue sie
    npx sequelize-cli db:migrate
    ```
 
-3. Ejecuta los seeders para poblar la base de datos con datos iniciales:  
+3. Carga los datos de referencia (categorías y tipos de recurso). Son necesarios en cualquier entorno y se pueden cargar varias veces sin duplicar:  
    ```bash
    npx sequelize-cli db:seed:all
    ```
 
+4. (Opcional, solo en desarrollo) Carga los datos de demostración: usuarios, skills, actividades, horas y notificaciones. Las cuentas y su contraseña están en `src/seeders-demo/`; como son públicas, no los cargues nunca en un entorno accesible. Con `NODE_ENV=production` el comando se niega a ejecutarse:  
+   ```bash
+   npm run seed:demo
+   ```
+
 ---
 
-4. (Opcional) Solo un coordinador puede dar de alta usuarios. Para crear el primer coordinador en una base sin datos de ejemplo, define `COORDINATOR_NAME`, `COORDINATOR_EMAIL` y `COORDINATOR_PASSWORD` en el entorno y ejecuta:
+5. (Opcional) Solo un coordinador puede dar de alta usuarios. Para crear el primer coordinador en una base sin datos de ejemplo, define `COORDINATOR_NAME`, `COORDINATOR_EMAIL` y `COORDINATOR_PASSWORD` en el entorno y ejecuta:
    ```bash
    npm run create-coordinator
    ```
