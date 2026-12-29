@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const errorHandler = require('./middleware/errorHandler');
+const checkSecrets = require('./config/checkSecrets');
 const { sequelize } = require('./models');
 require('dotenv').config();
 
@@ -49,6 +50,12 @@ app.use(errorHandler); // * Middleware to manage errors
 const port = process.env.PORT || 4000;
 
 async function start() {
+  const problems = checkSecrets();
+  if (problems.length) {
+    console.error(`❌ The API cannot start:\n- ${problems.join('\n- ')}`);
+    process.exit(1);
+  }
+
   try {
     await sequelize.authenticate();
     console.log('✅ Successful connection to Postgres with Sequelize');

@@ -8,10 +8,10 @@ function signAccessToken(payload) {
   });
 }
 
-// Config to sign refresh access token
-function signRefreshToken(payload) {
-  return jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, {
-    expiresIn: process.env.REFRESH_TOKEN_TTL || '30d',
+// Config to sign refresh access token. `exp` (in seconds) sets a fixed expiration
+function signRefreshToken(payload, exp) {
+  return jwt.sign(exp ? { ...payload, exp } : payload, process.env.REFRESH_TOKEN_SECRET, {
+    ...(!exp && { expiresIn: process.env.REFRESH_TOKEN_TTL || '30d' }),
     jwtid: crypto.randomUUID(), // * Keeps tokens issued in the same second distinct
   });
 }

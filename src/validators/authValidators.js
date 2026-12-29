@@ -4,7 +4,6 @@ const { uuid, password } = require('./common');
 
 const email = z.string().trim().toLowerCase().email('must be a valid email').max(254);
 
-// * Any role other than VOLUNTEER also needs a COORDINATOR session (see authController.register)
 const ALLOWED_REGISTER_ROLES = [roles.COORDINATOR, roles.VOLUNTEER, roles.LEGAL];
 
 exports.registerSchema = z.object({
@@ -24,6 +23,11 @@ exports.loginSchema = z.object({
 });
 
 exports.forgotPasswordSchema = z.object({ email });
+
+exports.changePasswordSchema = z.object({
+  current_password: z.string().min(1, 'current_password is required'),
+  new_password: password,
+});
 
 exports.refreshTokenSchema = z.object({
   refresh_token: z.string().min(1, 'refresh_token is required'),

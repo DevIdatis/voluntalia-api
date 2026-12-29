@@ -1,4 +1,5 @@
 const authService = require('../services/authService');
+const sessionService = require('../services/sessionService');
 const emailService = require('../services/emailService');
 const roles = require('../constants/roles');
 const { password: passwordSchema } = require('../validators/common');
@@ -40,6 +41,7 @@ exports.register = async (req, res, next) => {
       city,
       skills,
       phone,
+      must_change_password: true, // * Whoever creates the account knows it
     });
 
     if (emailService.isConfigured()) {
@@ -64,7 +66,7 @@ exports.login = async (req, res, next) => {
     const user = await authService.checkCredentials(email, password);
 
     // * Generate new access and refresh tokens
-    const { accessToken, refreshToken } = await authService.createToken(user);
+    const { accessToken, refreshToken } = await sessionService.open(user);
 
     return res.status(200).json({
       accessToken,
@@ -74,6 +76,7 @@ exports.login = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        must_change_password: user.must_change_password,
       },
     });
   } catch (err) {
@@ -81,13 +84,12 @@ exports.login = async (req, res, next) => {
   }
 };
 
-// * Exchange refresh token for new access token
+// * Exchange refresh token for a new pair of tokens
 exports.refresh = async (req, res, next) => {
   try {
     const { refresh_token: refreshToken } = req.body;
 
-    const accessToken = await authService.refresh(refreshToken);
-    return res.status(200).json({ accessToken });
+    return res.status(200).json(await sessionService.renew(refreshToken));
   } catch (err) {
     next(err);
   }
@@ -98,7 +100,7 @@ exports.logout = async (req, res, next) => {
   try {
     const { refresh_token: refreshToken } = req.body;
 
-    await authService.logout(refreshToken);
+    await sessionService.close(refreshToken);
     return res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -113,6 +115,17 @@ exports.me = async (req, res, next) => {
     // ? Fetch user details by JWT subject
     const user = await authService.getCurrentUser(sub);
     return res.status(200).json({ user });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// * Change the password of the authenticated user
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { current_password: currentPassword, new_password: newPassword } = req.body;
+
+    return res.status(200).json(await authService.changePassword(req.user.sub, currentPassword, newPassword));
   } catch (err) {
     next(err);
   }

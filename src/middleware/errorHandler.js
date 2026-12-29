@@ -45,7 +45,7 @@ module.exports = (err, _req, res, next) => {
 
   // Semantic errors
   if (err.status && err.status < 500) {
-    return res.status(err.status).json({ error: err.message });
+    return res.status(err.status).json({ error: err.message, ...(err.code && { code: err.code }) });
   }
 
   // Fallback

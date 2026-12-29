@@ -32,6 +32,12 @@ cp .env.example .env
 
 `.env` nunca debe subirse a git (ya está en `.gitignore`).
 
+`ACCESS_TOKEN_SECRET` y `REFRESH_TOKEN_SECRET` deben ser dos valores aleatorios distintos de al menos 32 caracteres. Con valores cortos o los del ejemplo, la API no arranca. Para generar uno:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
 ## 🚀 Levantar todo el stack con un solo comando (alternativa)
 
 Si prefieres no configurar cada pieza por separado, hay un `docker-compose.yml` en la raíz del workspace (un nivel por encima de este repo) que levanta Postgres, la API, el frontend y el servidor de archivos juntos, con la red interna ya resuelta:

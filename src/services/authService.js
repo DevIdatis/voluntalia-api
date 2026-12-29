@@ -1,6 +1,5 @@
 const {
   User,
-  RefreshToken,
   Activity,
   Skill,
   PasswordResetToken,
@@ -11,22 +10,21 @@ const bcrypt = require('bcrypt');
 const { Op } = require('sequelize');
 const { VOLUNTEER } = require('../constants/roles');
 const {
+  BadRequestError,
   ConflictError,
   CredentialError,
+  InvalidCurrentPasswordError,
   ResetTokenError,
 } = require('../errors/errorTypes');
-const {
-  signAccessToken,
-  signRefreshToken,
-  verifyRefreshToken,
-} = require('../utils/jwt');
+const hashToken = require('../utils/hashToken');
+const sessionService = require('./sessionService');
 const { ensureSkillsExist } = require('./userService');
 
 const SALT_ROUNDS = 10;
 const RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-// * Only the hash is stored: a leaked table cannot be used to reset passwords
-const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+// * Compared when the account does not exist, so that both cases take the same time
+const UNKNOWN_USER_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), SALT_ROUNDS);
 
 // * Register a new user with hashed password
 exports.register = async ({
@@ -38,6 +36,7 @@ exports.register = async ({
   city,
   skills,
   phone,
+  must_change_password = false,
 }) => {
   // ! Check for duplicate email
   const existing = await User.findOne({ where: { email } });
@@ -51,7 +50,7 @@ exports.register = async ({
   // * User creation and initial skill assignment must succeed or fail together
   const user = await sequelize.transaction(async (t) => {
     const createdUser = await User.create(
-      { name, email, password_hash, role, country, city, phone },
+      { name, email, password_hash, role, country, city, phone, must_change_password },
       { transaction: t }
     );
 
@@ -71,69 +70,31 @@ exports.register = async ({
 exports.checkCredentials = async (email, password) => {
   // ? Fetch active user only
   const user = await User.findOne({ where: { email, is_active: true } });
-  if (!user) throw new CredentialError('Invalid credentials');
 
   // ! Compare provided password with stored hash
-  const ok = await bcrypt.compare(password, user.password_hash);
-  if (!ok) throw new CredentialError('Invalid credentials');
+  const ok = await bcrypt.compare(password, user?.password_hash ?? UNKNOWN_USER_HASH);
+  if (!user || !ok) throw new CredentialError('Invalid credentials');
   return user;
 };
 
-// * Issue new access & refresh tokens for user
-exports.createToken = async (user) => {
-  const accessToken = signAccessToken({
-    sub: user.id,
-    role: user.role,
-    email: user.email,
-    name: user.name,
-  });
-  const refreshToken = signRefreshToken({ sub: user.id });
-
-  // ! Persist refresh token in DB
-  await RefreshToken.create({
-    token: refreshToken,
-    user_id: user.id,
-  });
-
-  return { accessToken, refreshToken };
-};
-
-// * Exchange refresh token for new access token
-exports.refresh = async (refreshToken) => {
-  // ! Verify token exists and is not revoked
-  const token = await RefreshToken.findOne({
-    where: { token: refreshToken },
-  });
-  if (!token || token.revoked)
-    throw new CredentialError('Invalid or revoked refresh token');
-
-  // ? Decode and validate refresh token payload
-  let payload;
-  try {
-    payload = verifyRefreshToken(refreshToken);
-  } catch {
-    throw new CredentialError('Invalid or revoked refresh token');
+// * Replace the password of a logged-in user. Closes their other sessions and
+// returns the tokens of a new one.
+exports.changePassword = async (userId, currentPassword, newPassword) => {
+  const user = await User.findByPk(userId);
+  if (!(await bcrypt.compare(currentPassword, user.password_hash))) throw new InvalidCurrentPasswordError();
+  if (currentPassword === newPassword) {
+    throw new BadRequestError('The new password must be different from the current one');
   }
-  const user = await User.findOne({
-    where: { id: payload.sub, is_active: true },
-  });
-  if (!user) throw new CredentialError('Invalid or revoked refresh token');
 
-  // * Return fresh access token
-  return signAccessToken({
-    sub: user.id,
-    role: user.role,
-    email: user.email,
-    name: user.name,
-  });
-};
+  const password_hash = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
-// * Revoke refresh token on logout
-exports.logout = async (refreshToken) => {
-  await RefreshToken.update(
-    { revoked: true },
-    { where: { token: refreshToken } }
-  );
+  return sequelize.transaction(async (transaction) => {
+    await user.update({ password_hash, must_change_password: false }, { transaction });
+    // ! Reset links already sent must not undo the change
+    await PasswordResetToken.update({ used: true }, { where: { user_id: userId }, transaction });
+    await sessionService.closeAll(userId, transaction);
+    return sessionService.open(user, transaction);
+  });
 };
 
 // * Fetch current user profile with volunteer activities
@@ -199,7 +160,7 @@ exports.resetPasswordWithToken = async (token, newPassword) => {
     if (!claimed) throw new ResetTokenError('TOKEN_ALREADY_USED');
 
     await User.update(
-      { password_hash },
+      { password_hash, must_change_password: false },
       { where: { id: resetToken.user_id }, transaction }
     );
 
@@ -213,9 +174,6 @@ exports.resetPasswordWithToken = async (token, newPassword) => {
     );
 
     // ! Close every open session: whoever knew the old password must log in again
-    await RefreshToken.update(
-      { revoked: true },
-      { where: { user_id: resetToken.user_id }, transaction }
-    );
+    await sessionService.closeAll(resetToken.user_id, transaction);
   });
 };

@@ -54,4 +54,12 @@ class ResetTokenError extends Error {
         this.code = code;
     }
 }
-module.exports = { BadRequestError, ResetTokenError, ConflictError, CredentialError, NotFoundError, ForbiddenError };
+
+// * 400 and not 401: the session is valid, only the password sent is wrong
+class InvalidCurrentPasswordError extends BadRequestError {
+    constructor(){
+        super('The current password is not correct');
+        this.code = 'INVALID_CURRENT_PASSWORD';
+    }
+}
+module.exports = { BadRequestError, InvalidCurrentPasswordError, ResetTokenError, ConflictError, CredentialError, NotFoundError, ForbiddenError };

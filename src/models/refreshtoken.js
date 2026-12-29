@@ -9,9 +9,12 @@ module.exports = (sequelize, DataTypes) => {
   }
   RefreshToken.init(
     {
-      token: { type: DataTypes.TEXT, primaryKey: true },
+      token: { type: DataTypes.TEXT, primaryKey: true }, // SHA-256 of the token
       user_id: { type: DataTypes.UUID, allowNull: false },
       revoked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+      family_id: { type: DataTypes.UUID, allowNull: false },
+      expires_at: { type: DataTypes.DATE, allowNull: false },
+      rotated_at: { type: DataTypes.DATE, allowNull: true },
     },
     {
       sequelize,

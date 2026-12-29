@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
-const { User, Activity, Skill, WorkLog, RefreshToken, sequelize } = require('../models');
+const { User, Activity, Skill, WorkLog, sequelize } = require('../models');
 const { BadRequestError, ConflictError, NotFoundError } = require('../errors/errorTypes');
+const sessionService = require('./sessionService');
 
 const EDITABLE_FIELDS = ['name', 'phone', 'country', 'city'];
 
@@ -95,7 +96,7 @@ exports.toggleUserStatus = async (id, requestingUserId) => {
     await user.update({ is_active: !user.is_active }, { transaction });
     // ! A deactivated user must log in again if reactivated
     if (!user.is_active) {
-      await RefreshToken.update({ revoked: true }, { where: { user_id: id }, transaction });
+      await sessionService.closeAll(id, transaction);
     }
   });
 
