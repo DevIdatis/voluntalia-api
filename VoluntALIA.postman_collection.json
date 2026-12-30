@@ -418,7 +418,7 @@
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"name\": \"Nombre Ejemplo\",\r\n    \"phone\": \"+34 600 000 000\",\r\n    \"country\": \"España\",\r\n    \"city\": \"Madrid\",\r\n    \"skills\": []\r\n}",
+							"raw": "{\r\n    \"name\": \"Nombre Ejemplo\",\r\n    \"phone\": \"+34 600 000 000\",\r\n    \"country\": \"España\",\r\n    \"city\": \"Madrid\",\r\n    \"skills\": [],\r\n    \"email\": \"nuevo@example.com\",\r\n    \"role\": \"VOLUNTEER\"\r\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -1099,6 +1099,26 @@
 							"path": [
 								"worklog",
 								"me"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/pending",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/worklog/pending",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								"pending"
 							]
 						}
 					},

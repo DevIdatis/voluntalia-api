@@ -6,7 +6,7 @@ const { getAllUsers, updateUser, updateMe, toggleUserStatus } = require('../cont
 const { getMine, updateMine } = require('../controllers/preferencesController');
 const roles = require('../constants/roles');
 const uuidParam = require('../middleware/uuidParam');
-const { updateUserSchema } = require('../validators/userValidators');
+const { updateAccountSchema, updateUserSchema } = require('../validators/userValidators');
 
 const router = express.Router();
 router.param('id', uuidParam);
@@ -30,9 +30,9 @@ router.put('/me/preferences', requireAuth, validate(updatePreferencesSchema), up
 router.put('/me', requireAuth, validate(updateUserSchema), updateMe);
 
 /**
- * Update user by ID (COORDINATOR only).
+ * Update user by ID, including email and role (COORDINATOR only).
  */
-router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateUserSchema), updateUser);
+router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateAccountSchema), updateUser);
 
 /**
  * Toggle user active status (COORDINATOR only).

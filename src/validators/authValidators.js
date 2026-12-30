@@ -1,8 +1,6 @@
 const { z } = require('zod');
 const roles = require('../constants/roles');
-const { uuid, password } = require('./common');
-
-const email = z.string().trim().toLowerCase().email('must be a valid email').max(254);
+const { uuid, email, password } = require('./common');
 
 const ALLOWED_REGISTER_ROLES = [roles.COORDINATOR, roles.VOLUNTEER, roles.LEGAL];
 

@@ -1,4 +1,4 @@
-const { WorkLog, Activity } = require('../models/');
+const { WorkLog, Activity, User } = require('../models/');
 const { ConflictError, NotFoundError, ForbiddenError } = require('../errors/errorTypes');
 const { COORDINATOR } = require('../constants/roles');
 
@@ -40,28 +40,44 @@ exports.update = async (id, requestingUser, activity_id, week_start, hours, note
     await entry.update(changes);
 };
 
+const ACTIVITY_INCLUDE = {
+    model: Activity,
+    as: 'activity',
+    attributes: ['id', 'title', 'description', 'date'],
+};
+
+// ? Map to clean payload (activity can be null)
+const toPayload = (n) => ({
+    id: n.id,
+    week_start: n.week_start,
+    hours: n.hours,
+    notes: n.notes,
+    status: n.status,
+    activity: n.activity ?? null,
+});
+
+// * Fetch the entries of every user waiting for review, oldest first
+exports.getPending = async () => {
+    const entries = await WorkLog.findAll({
+        where: { status: 'pending' },
+        attributes: ['id', 'week_start', 'hours', 'notes', 'status'],
+        include: [ACTIVITY_INCLUDE, { model: User, attributes: ['id', 'name'] }],
+        order: [['week_start', 'ASC'], ['created_at', 'ASC']],
+    });
+
+    return entries.map((n) => ({ ...toPayload(n), user: { id: n.User.id, name: n.User.name } }));
+};
+
 // * Fetch all worklogs for a given user, newest first
 exports.getWorkById = async (user_id) => {
     const activities = await WorkLog.findAll({
         where: { user_id },
         attributes: ['id', 'week_start', 'hours', 'notes', 'status'],
-        include: {
-            model: Activity,
-            as: 'activity',
-            attributes: ['id', 'title', 'description', 'date'],
-        },
+        include: ACTIVITY_INCLUDE,
         order: [['created_at', 'DESC']],
     });
 
-    // ? Map to clean payload (activity can be null)
-    return activities.map(n => ({
-        id: n.id,
-        week_start: n.week_start,
-        hours: n.hours,
-        notes: n.notes,
-        status: n.status,
-        activity: n.activity ?? null,
-    }));
+    return activities.map(toPayload);
 };
 
 // ! Permanently delete a worklog entry by ID (own entry only, unless COORDINATOR)

@@ -5,6 +5,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const h = require('./helpers');
 const { Category } = require('../src/models');
+const { createPasswordResetToken } = require('../src/services/authService');
 
 const { request, createSession, MISSING_ID } = h;
 let coordinator;
@@ -37,6 +38,7 @@ describe('access control', () => {
     ['POST', '/notification/send'],
     ['POST', '/document/upload'],
     ['DELETE', `/document/${MISSING_ID}`],
+    ['GET', '/worklog/pending'],
     ['GET', `/worklog/user/${MISSING_ID}`],
     ['PATCH', `/worklog/${MISSING_ID}/status`],
   ];
@@ -134,6 +136,31 @@ describe('worklogs', () => {
     assert.equal((await find(id)).activity, null);
   });
 
+  it('lists the pending entries of every user, oldest first', async () => {
+    const mine = async () => {
+      const { status, data } = await asCoordinator('GET', '/worklog/pending');
+      assert.equal(status, 200);
+      assert.ok(data.worklog.every((w) => w.status === 'pending'));
+      return data.worklog.filter((w) => [recent, old].includes(w.id));
+    };
+    const activity = await createActivity();
+    const recent = (await create({ week_start: '2026-12-14', activity: { id: activity.id } })).data.worklog.id;
+    const other = await createSession();
+    const old = (await request('POST', '/worklog/create', {
+      token: other.token,
+      body: { week_start: '2026-11-02', hours: 4 },
+    })).data.worklog.id;
+
+    const listed = await mine();
+    assert.deepEqual(listed.map((w) => w.id), [old, recent]);
+    assert.deepEqual(listed[0].user, { id: other.id, name: 'Test VOLUNTEER' }, 'only the id and the name');
+    assert.equal(listed[1].activity.title, 'Activity');
+
+    await review(old, 'approved');
+    await review(recent, 'rejected');
+    assert.deepEqual(await mine(), []);
+  });
+
   it('protects the entries of other users and validates the data', async () => {
     const { id } = (await create()).data.worklog;
     const other = await createSession();
@@ -176,11 +203,66 @@ describe('users and skills', () => {
     const user = await createSession();
     const { status } = await request('PUT', '/users/me', {
       token: user.token,
-      body: { name: 'Renamed', role: 'COORDINATOR', is_active: false },
+      body: { name: 'Renamed', role: 'COORDINATOR', email: h.uniqueEmail(), is_active: false },
     });
     assert.equal(status, 200);
     const { data } = await request('GET', '/auth/me', { token: user.token });
     assert.deepEqual([data.user.name, data.user.role, data.user.is_active], ['Renamed', 'VOLUNTEER', true]);
+    assert.equal(data.user.email, user.email);
+  });
+
+  it('lets coordinators change the role, closing the sessions of that user', async () => {
+    const user = await createSession();
+    const update = (body) => asCoordinator('PUT', `/users/${user.id}`, body);
+    const refresh = () => request('POST', '/auth/refresh', { body: { refresh_token: user.refreshToken } });
+
+    assert.equal((await update({ role: 'ADMIN' })).status, 400);
+    assert.equal((await update({ role: 'COORDINATOR' })).data.user.role, 'COORDINATOR');
+    assert.equal((await request('GET', '/users', { token: user.token })).status, 200);
+    assert.equal((await refresh()).status, 401);
+
+    await update({ role: 'VOLUNTEER' });
+    assert.equal((await request('GET', '/users', { token: user.token })).status, 403);
+  });
+
+  it('keeps the sessions when email and role are sent unchanged', async () => {
+    const user = await createSession();
+    const body = { name: 'Same', email: user.email.toUpperCase(), role: 'VOLUNTEER' };
+    assert.equal((await asCoordinator('PUT', `/users/${user.id}`, body)).status, 200);
+    const { status } = await request('POST', '/auth/refresh', { body: { refresh_token: user.refreshToken } });
+    assert.equal(status, 200);
+  });
+
+  it('lets coordinators change the email, which is unique, and cancels old reset links', async () => {
+    const user = await createSession();
+    const update = (email) => asCoordinator('PUT', `/users/${user.id}`, { email });
+    const resetToken = await createPasswordResetToken(user.id);
+
+    assert.equal((await update(volunteer.email)).status, 409);
+    assert.equal((await update('nope')).status, 400);
+    assert.equal((await h.login(user.email)).status, 200, 'a rejected change must not alter the account');
+
+    const email = h.uniqueEmail();
+    assert.equal((await update(email)).data.user.email, email);
+    assert.equal((await h.login(user.email)).status, 401);
+    assert.equal((await h.login(email)).status, 200);
+    const reset = await request('POST', '/auth/reset-password', {
+      body: { token: resetToken, new_password: 'An0ther-pass!' },
+    });
+    assert.equal(reset.status, 400);
+    assert.equal((await h.login(email)).status, 200, 'the password must be the same');
+  });
+
+  it('does not let coordinators change their own email, role or status', async () => {
+    for (const id of [coordinator.id, coordinator.id.toUpperCase()]) {
+      assert.equal((await asCoordinator('PUT', `/users/${id}`, { role: 'VOLUNTEER' })).status, 409);
+      assert.equal((await asCoordinator('PUT', `/users/${id}`, { email: h.uniqueEmail() })).status, 409);
+      assert.equal((await asCoordinator('PATCH', `/users/${id}/toggle-status`)).status, 409);
+    }
+    const { status } = await asCoordinator('PUT', `/users/${coordinator.id}`, {
+      city: 'Lugo', email: coordinator.email, role: 'COORDINATOR',
+    });
+    assert.equal(status, 200, 'the rest of their profile is still editable');
   });
 
   it('keeps skill names unique and answers 404 for missing ones', async () => {

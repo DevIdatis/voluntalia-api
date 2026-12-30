@@ -2,7 +2,7 @@ const express = require('express');
 const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { createWorklogSchema, updateWorklogSchema, updateStatusSchema } = require('../validators/worklogValidators');
-const { create, me, getWorkByUser, deleteWorklog, update, updateStatus } = require('../controllers/worklogController');
+const { create, me, getPending, getWorkByUser, deleteWorklog, update, updateStatus } = require('../controllers/worklogController');
 const roles = require('../constants/roles');
 const uuidParam = require('../middleware/uuidParam');
 
@@ -14,6 +14,9 @@ router.post('/create', requireAuth, validate(createWorklogSchema), create);
 
 // * Fetch current user's own worklogs
 router.get('/me', requireAuth, me);
+
+// ! Coordinator-only: entries of every user waiting for review
+router.get('/pending', requireAuth, authorizeRoles(roles.COORDINATOR), getPending);
 
 // ! Coordinator-only: view any user's worklogs
 router.get('/user/:id', requireAuth, authorizeRoles(roles.COORDINATOR), getWorkByUser);

@@ -1,9 +1,10 @@
 const { Op } = require('sequelize');
-const { User, Activity, Skill, WorkLog, sequelize } = require('../models');
+const { User, Activity, Skill, WorkLog, PasswordResetToken, sequelize } = require('../models');
 const { BadRequestError, ConflictError, NotFoundError } = require('../errors/errorTypes');
 const sessionService = require('./sessionService');
 
 const EDITABLE_FIELDS = ['name', 'phone', 'country', 'city'];
+const ACCOUNT_FIELDS = ['email', 'role'];
 
 const findUser = async (id) => {
   const user = await User.findByPk(id, { attributes: { exclude: ['password_hash'] } });
@@ -67,11 +68,23 @@ exports.getAllUsers = async () => {
 };
 
 // * Update user by ID. `skills`, when present, replaces the whole list.
-exports.updateUser = async (id, updateData) => {
+exports.updateUser = async (id, updateData, requestingUserId) => {
   const user = await findUser(id);
 
+  const accountChanges = ACCOUNT_FIELDS.filter(
+    (field) => updateData[field] !== undefined && updateData[field] !== user[field]
+  );
+  // ! Also guarantees that at least one coordinator is left
+  if (accountChanges.length && user.id === requestingUserId) {
+    throw new ConflictError('You cannot change the email or role of your own account');
+  }
+  const changesEmail = accountChanges.includes('email');
+  if (changesEmail && (await User.count({ where: { email: updateData.email } }))) {
+    throw new ConflictError('Email already registered');
+  }
+
   const dataToUpdate = {};
-  EDITABLE_FIELDS.forEach((field) => {
+  [...EDITABLE_FIELDS, ...accountChanges].forEach((field) => {
     if (updateData[field] !== undefined) dataToUpdate[field] = updateData[field];
   });
 
@@ -80,6 +93,12 @@ exports.updateUser = async (id, updateData) => {
   await sequelize.transaction(async (transaction) => {
     await user.update(dataToUpdate, { transaction });
     if (updateData.skills) await user.setSkills(updateData.skills, { transaction });
+    // ! Reset links sent to the previous address must stop working
+    if (changesEmail) {
+      await PasswordResetToken.update({ used: true }, { where: { user_id: user.id }, transaction });
+    }
+    // * They sign in again, and the web shows what the new role allows
+    if (accountChanges.length) await sessionService.closeAll(user.id, transaction);
   });
 
   return user;
@@ -87,10 +106,11 @@ exports.updateUser = async (id, updateData) => {
 
 // * Toggle user active status
 exports.toggleUserStatus = async (id, requestingUserId) => {
-  if (id === requestingUserId) {
+  const user = await findUser(id);
+  // ! Compared with the stored id: the one in the URL may be in upper case
+  if (user.id === requestingUserId) {
     throw new ConflictError('You cannot change the status of your own account');
   }
-  const user = await findUser(id);
 
   await sequelize.transaction(async (transaction) => {
     await user.update({ is_active: !user.is_active }, { transaction });

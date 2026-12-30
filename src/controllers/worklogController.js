@@ -44,6 +44,16 @@ exports.me = async (req, res, next) => {
     }
 };
 
+// ! Coordinator-only: fetch the entries of every user waiting for review
+exports.getPending = async (_req, res, next) => {
+    try {
+        const worklog = await worklogService.getPending();
+        res.status(200).json({ worklog });
+    } catch (err) {
+        next(err);
+    }
+};
+
 // ! Coordinator-only: fetch worklogs for a specific user
 exports.getWorkByUser = async (req, res, next) => {
     try {

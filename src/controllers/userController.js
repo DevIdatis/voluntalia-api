@@ -13,7 +13,7 @@ exports.getAllUsers = async (req, res, next) => {
 // * Update user by ID
 exports.updateUser = async (req, res, next) => {
   try {
-    const user = await userService.updateUser(req.params.id, req.body);
+    const user = await userService.updateUser(req.params.id, req.body, req.user.sub);
     return res.status(200).json({ user });
   } catch (err) {
     next(err);
@@ -23,7 +23,7 @@ exports.updateUser = async (req, res, next) => {
 // * Update the authenticated user's own profile
 exports.updateMe = async (req, res, next) => {
   try {
-    const user = await userService.updateUser(req.user.sub, req.body);
+    const user = await userService.updateUser(req.user.sub, req.body, req.user.sub);
     return res.status(200).json({ user });
   } catch (err) {
     next(err);

@@ -3,6 +3,8 @@ const { UUID_PATTERN } = require('../middleware/uuidParam');
 
 exports.uuid = z.string().regex(UUID_PATTERN, 'must be a valid UUID');
 
+exports.email = z.string().trim().toLowerCase().email('must be a valid email').max(254);
+
 // * Calendar date. Accepts YYYY-MM-DD or a full ISO timestamp, returns YYYY-MM-DD.
 exports.calendarDate = z
   .string()
