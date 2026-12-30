@@ -28,6 +28,9 @@ coverage/
 .cache/
 .parcel-cache/
 
+# Archivos subidos por los usuarios
+uploads/
+
 # Archivos de editor/IDE
 .vscode/
 .idea/
