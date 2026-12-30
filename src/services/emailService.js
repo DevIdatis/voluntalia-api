@@ -1,20 +1,23 @@
-const sgMail = require('@sendgrid/mail');
+const resendClient = require('./resendClient');
 require('dotenv').config();
 
-// Direct environment variable access
-const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY;
-const SENDGRID_FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL;
-const FRONTEND_URL = process.env.FRONTEND_URL;
+const REQUIRED = ['RESEND_API_KEY', 'EMAIL_FROM', 'FRONTEND_URL'];
 const EMAIL_RATE_LIMIT_MAX = parseInt(process.env.EMAIL_RATE_LIMIT_MAX) || 5;
 const EMAIL_RATE_LIMIT_WINDOW_MINUTES =
   parseInt(process.env.EMAIL_RATE_LIMIT_WINDOW_MINUTES) || 15;
 
-// Initialize SendGrid with error handling
-if (!SENDGRID_API_KEY) {
-  console.warn('⚠️  SENDGRID_API_KEY not configured. Email service disabled.');
-} else {
-  sgMail.setApiKey(SENDGRID_API_KEY);
+// ! Having an API key is not enough to send: each environment must opt in
+const isEnabled = () => process.env.EMAIL_ENABLED === 'true';
+const missingVariables = () => REQUIRED.filter((name) => !process.env[name]);
+
+if (!isEnabled()) {
+  console.log('Email disabled: EMAIL_ENABLED is not "true".');
+} else if (missingVariables().length) {
+  console.warn(`⚠️  Email disabled: missing ${missingVariables().join(', ')}.`);
 }
+
+const resetPasswordUrl = (token) =>
+  `${(process.env.FRONTEND_URL ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`;
 
 class EmailService {
   constructor() {
@@ -53,12 +56,7 @@ class EmailService {
 
   // * Tests never send real emails, even if the machine has an API key
   isConfigured() {
-    return Boolean(
-      SENDGRID_API_KEY &&
-        SENDGRID_FROM_EMAIL &&
-        FRONTEND_URL &&
-        process.env.NODE_ENV !== 'test'
-    );
+    return isEnabled() && !missingVariables().length && process.env.NODE_ENV !== 'test';
   }
 
   // * Single line, limited length: safe for subjects and plain text
@@ -85,35 +83,14 @@ class EmailService {
       throw new Error('Rate limit exceeded. Please try again later.');
     }
 
-    const msg = {
+    return resendClient.send({
+      from: `Voluntalia <${process.env.EMAIL_FROM}>`,
       to: to.toLowerCase().trim(),
-      from: {
-        email: SENDGRID_FROM_EMAIL,
-        name: 'Voluntalia',
-      },
+      reply_to: process.env.EMAIL_FROM,
       subject: this.sanitizeInput(subject),
       html: htmlContent,
       text: textContent,
-      tracking_settings: {
-        click_tracking: { enable: false },
-        open_tracking: { enable: false },
-      },
-      reply_to: {
-        email: SENDGRID_FROM_EMAIL,
-        name: 'Voluntalia Support',
-      },
-    };
-
-    try {
-      return await sgMail.send(msg);
-    } catch (error) {
-      console.error('SendGrid error:', {
-        code: error.code,
-        errors: error.response?.body?.errors,
-      });
-
-      throw new Error('Failed to send email. Please try again later.');
-    }
+    });
   }
 
   /**
@@ -177,7 +154,7 @@ class EmailService {
    */
   async sendPasswordResetEmail(email, userName, resetToken) {
     const name = this.sanitizeInput(userName);
-    const resetUrl = `${FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const resetUrl = resetPasswordUrl(resetToken);
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -209,7 +186,7 @@ class EmailService {
    * @private
    */
   getWelcomeEmailTemplate(userName, resetToken) {
-    const resetUrl = `${FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const resetUrl = resetPasswordUrl(resetToken);
 
     return `
       <!DOCTYPE html>
@@ -315,7 +292,7 @@ class EmailService {
    * @private
    */
   getWelcomeTextContent(userName, resetToken) {
-    const resetUrl = `${FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const resetUrl = resetPasswordUrl(resetToken);
 
     return `
 Welcome to Voluntalia, ${userName}! 🎉
@@ -340,22 +317,6 @@ Need help? Reply to this email or visit our support center.
 
 © 2025 Voluntalia. All rights reserved.
     `.trim();
-  }
-
-  async testConnection() {
-    try {
-      if (!SENDGRID_API_KEY) {
-        return { success: false, message: 'SendGrid API key not configured' };
-      }
-
-      if (!SENDGRID_API_KEY.startsWith('SG.')) {
-        return { success: false, message: 'Invalid SendGrid API key format' };
-      }
-
-      return { success: true, message: 'Email service configured correctly' };
-    } catch (error) {
-      return { success: false, message: error.message };
-    }
   }
 }
 

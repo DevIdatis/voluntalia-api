@@ -51,7 +51,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    | `WEB_PORT`, `WEB_BIND` | Puerto e interfaz de la web. Por defecto, `8081` y `127.0.0.1` |
    | `TRUST_PROXY` | Proxies delante de la API. `1` es el Nginx de la web; `2` si añades otro delante para HTTPS |
 
-   Si defines `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` y `FRONTEND_URL`, se envían correos reales.
+   El correo está apagado salvo que definas `EMAIL_ENABLED=true` y las variables de `Email_configuration.md`.
 
 2. Crea las tablas y los datos de referencia. Repítelo al actualizar a una versión con migraciones nuevas:
    ```bash
@@ -144,9 +144,9 @@ Para usar otro servidor, define `TEST_PGHOST`, `TEST_PGPORT`, `TEST_PGDATABASE`,
 
 ## 🔧 Ajustes adicionales en el sistema
 
-### &nbsp;&nbsp;&nbsp;&nbsp; :email:  Sendgrid
+### &nbsp;&nbsp;&nbsp;&nbsp; :email:  Correo
 
-Tenemos un archivo de configuración `Sendgrid_configuration.md` que debemos de configurar en nuestro .env para poder utilizar este servicio, donde a la hora de registrar un usuario a este le llegará un mail para crear la contraseña.
+La API envía con Resend el correo de bienvenida y el de recuperar contraseña. Es opcional y está apagado por defecto; `Email_configuration.md` explica cómo activarlo.
 
 Nosotros ya tenemos configuraciones para esto, las podéis crear vosotros o nos la pedís.
 

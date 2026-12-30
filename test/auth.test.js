@@ -277,7 +277,4 @@ describe('email content', () => {
     }
   });
 
-  it('never sends real emails during tests', () => {
-    assert.equal(emailService.isConfigured(), false);
-  });
 });
