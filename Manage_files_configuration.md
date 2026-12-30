@@ -13,4 +13,6 @@ No hace falta ningún servidor de archivos aparte.
 
 `FILES_PATH` es el prefijo con el que se guarda la dirección de cada archivo en la base de datos y debe terminar en `/files`. Si un archivo no está en `PIVOT`, la API intenta leerlo de esa dirección; sirve para instalaciones antiguas con un servidor de archivos propio.
 
+Los documentos reservados (`restricted`) solo los ven COORDINATOR y LEGAL: la API no los lista ni los descarga para un voluntario. Un servidor de archivos propio no hace esa comprobación, así que no debe ser accesible desde fuera de la API.
+
 Se admiten PDF, Office, PNG, JPEG, WebP y texto, de hasta 20 MB. La API comprueba que el contenido corresponda al tipo declarado.

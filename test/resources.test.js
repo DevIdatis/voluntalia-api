@@ -10,16 +10,19 @@ const { createPasswordResetToken } = require('../src/services/authService');
 const { request, createSession, MISSING_ID } = h;
 let coordinator;
 let volunteer;
+let legal;
 
 before(async () => {
   await h.start();
   coordinator = await createSession('COORDINATOR');
   volunteer = await createSession();
+  legal = await createSession('LEGAL');
 });
 after(h.stop);
 
 const asCoordinator = (method, url, body) => request(method, url, { token: coordinator.token, body });
 const asVolunteer = (method, url, body) => request(method, url, { token: volunteer.token, body });
+const asLegal = (method, url, body) => request(method, url, { token: legal.token, body });
 const createActivity = async () =>
   (await asCoordinator('POST', '/activity/create', { title: 'Activity', date: '2099-05-04' })).data.activity;
 
@@ -37,17 +40,26 @@ describe('access control', () => {
     ['DELETE', `/skill/delete/${MISSING_ID}`],
     ['POST', '/notification/send'],
     ['POST', '/document/upload'],
+    ['PATCH', `/document/${MISSING_ID}`],
     ['DELETE', `/document/${MISSING_ID}`],
     ['GET', '/worklog/pending'],
     ['GET', `/worklog/user/${MISSING_ID}`],
     ['PATCH', `/worklog/${MISSING_ID}/status`],
   ];
   for (const [method, url] of coordinatorOnly) {
-    it(`${method} ${url} is coordinator-only`, async () => {
+    it(`${method} ${url} is closed to volunteers`, async () => {
       assert.equal((await request(method, url)).status, 401);
       assert.equal((await asVolunteer(method, url)).status, 403);
     });
   }
+
+  it('gives LEGAL only the document routes', async () => {
+    const own = ['/document/upload', `/document/${MISSING_ID}`];
+    for (const [method, url] of coordinatorOnly) {
+      if (method !== 'PATCH' && own.includes(url)) continue;
+      assert.equal((await asLegal(method, url)).status, 403, `${method} ${url}`);
+    }
+  });
 
   it('requires a session to list skills', async () => {
     assert.equal((await request('GET', '/skill')).status, 401);
@@ -301,12 +313,14 @@ describe('notifications', () => {
 });
 
 describe('documents', () => {
-  const upload = (fields = {}, folder = 'docs', type = 'text/plain', content = 'content') => {
+  const upload = (fields = {}, folder = 'docs', type = 'text/plain', content = 'content', token = coordinator.token) => {
     const form = new FormData();
     Object.entries(fields).forEach(([key, value]) => form.append(key, value));
     form.append('file', new Blob([content], { type }), 'informe año.txt');
-    return request('POST', `/document/upload?folder=${encodeURIComponent(folder)}`, { token: coordinator.token, form });
+    return request('POST', `/document/upload?folder=${encodeURIComponent(folder)}`, { token, form });
   };
+  const uploadAsLegal = (fields) => upload(fields, 'docs', 'text/plain', 'content', legal.token);
+  const listedFor = async (as, id) => (await as('GET', '/document')).data.documents.some((d) => d.id === id);
   const storedFiles = () =>
     fs.readdirSync(process.env.PIVOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length;
 
@@ -370,6 +384,72 @@ describe('documents', () => {
 
     assert.equal((await upload({}, 'docs', 'application/pdf', '%PDF-1.7')).status, 201);
     assert.equal((await upload({}, 'docs', docx, Buffer.from([0x50, 0x4b, 0x03, 0x04]))).status, 201);
+  });
+
+  it('shows restricted documents only to coordinators and legal', async () => {
+    const { status, data } = await upload({ restricted: 'true' });
+    assert.equal(status, 201);
+    assert.equal(data.document.restricted, true);
+    const { id } = data.document;
+
+    for (const as of [asCoordinator, asLegal]) {
+      assert.equal(await listedFor(as, id), true);
+      assert.equal((await as('GET', `/document/${id}/download`)).data, 'content');
+    }
+    assert.equal(await listedFor(asVolunteer, id), false);
+    const missing = await asVolunteer('GET', `/document/${MISSING_ID}/download`);
+    for (const query of ['', '?preview=true']) {
+      const hidden = await asVolunteer('GET', `/document/${id}/download${query}`);
+      assert.deepEqual([hidden.status, hidden.data], [missing.status, missing.data]);
+    }
+  });
+
+  it('keeps documents visible to everyone unless they are restricted', async () => {
+    const { data } = await upload();
+    assert.equal(data.document.restricted, false);
+    assert.equal(await listedFor(asVolunteer, data.document.id), true);
+    assert.equal((await upload({ restricted: 'yes' })).status, 400);
+  });
+
+  it('lets legal upload restricted documents only', async () => {
+    const before = storedFiles();
+    assert.equal((await uploadAsLegal({ restricted: 'false' })).status, 403);
+    assert.equal(storedFiles(), before);
+
+    for (const fields of [{}, { restricted: 'true' }]) {
+      const { status, data } = await uploadAsLegal(fields);
+      assert.equal(status, 201);
+      assert.equal(data.document.restricted, true);
+      assert.equal(data.document.user_id, legal.id);
+    }
+  });
+
+  it('lets legal delete only the restricted documents it uploaded', async () => {
+    const own = (await uploadAsLegal()).data.document.id;
+    const shared = (await uploadAsLegal()).data.document.id;
+    const foreign = (await upload({ restricted: 'true' })).data.document.id;
+    assert.equal((await asCoordinator('PATCH', `/document/${shared}`, { restricted: false })).status, 200);
+
+    assert.equal((await asLegal('DELETE', `/document/${foreign}`)).status, 403);
+    assert.equal((await asLegal('DELETE', `/document/${shared}`)).status, 403);
+    assert.equal((await asLegal('DELETE', `/document/${MISSING_ID}`)).status, 404);
+    assert.equal((await asLegal('DELETE', `/document/${own}`)).status, 200);
+    assert.equal((await asCoordinator('DELETE', `/document/${shared}`)).status, 200);
+  });
+
+  it('lets coordinators change the restriction, with immediate effect', async () => {
+    const { id } = (await upload()).data.document;
+    const { status, data } = await asCoordinator('PATCH', `/document/${id}`, { restricted: true });
+    assert.equal(status, 200);
+    assert.equal(data.document.restricted, true);
+    assert.equal(data.document.storage_path, undefined);
+    assert.equal((await asVolunteer('GET', `/document/${id}/download`)).status, 404);
+
+    await asCoordinator('PATCH', `/document/${id}`, { restricted: false });
+    assert.equal((await asVolunteer('GET', `/document/${id}/download`)).status, 200);
+
+    assert.equal((await asCoordinator('PATCH', `/document/${id}`, { restricted: 'true' })).status, 400);
+    assert.equal((await asCoordinator('PATCH', `/document/${MISSING_ID}`, { restricted: true })).status, 404);
   });
 
   it('answers 502 when the file no longer exists', async () => {

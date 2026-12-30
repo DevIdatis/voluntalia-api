@@ -9,7 +9,7 @@ const https = require("https");
 
 exports.getAllDocuments = async (req, res, next) => {
   try {
-    const documents = await documentService.getAllDocuments();
+    const documents = await documentService.getAllDocuments(req.user);
     res.status(200).json({ documents });
   } catch (err) {
     next(err);
@@ -24,6 +24,12 @@ const buildFilename = (title, file) => {
 
   const extension = path.extname(original);
   return title.toLowerCase().endsWith(extension.toLowerCase()) ? title : title + extension;
+};
+
+// ! storage_path is an internal address and never reaches the client
+const toPublic = (document) => {
+  const { storage_path: _internal, ...publicFields } = document.toJSON();
+  return publicFields;
 };
 
 // * Save uploaded file metadata and return the new document record
@@ -47,14 +53,12 @@ exports.saveDocument = async (req, res, next) => {
     // * Persist document info in DB
     const document = await documentService.saveDocument({
       ...metadata,
-      user_id: req.user.sub,
       filename: buildFilename(title, req.file),
       mimetype: req.file.mimetype,
       storage_path: documentService.changePath(req.file.path),
       size: req.file.size,
-    });
-    const { storage_path: _internal, ...publicFields } = document.toJSON();
-    res.status(201).json({ document: publicFields });
+    }, req.user);
+    res.status(201).json({ document: toPublic(document) });
   } catch (err) {
     // ! Clean up leftover file on failure
     if (req.file) {
@@ -98,7 +102,7 @@ const openFile = async (doc) => {
 exports.downloadDocument = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const doc = await documentService.downloadDocument(id);
+    const doc = await documentService.downloadDocument(id, req.user);
     const file = await openFile(doc);
     if (!file) {
       return res.status(502).json({ error: "The file could not be retrieved from storage." });
@@ -148,9 +152,19 @@ exports.getTypes = async (req, res, next) => {
   }
 };
 
+// * Restrict a document or make it visible to every user
+exports.updateDocument = async (req, res, next) => {
+  try {
+    const document = await documentService.setRestricted(req.params.id, req.body.restricted);
+    res.status(200).json({ document: toPublic(document) });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.deleteDocument = async (req, res, next) => {
   try {
-    await documentService.deleteDocument(req.params.id);
+    await documentService.deleteDocument(req.params.id, req.user);
     res.json({ message: "resource delete" });
   } catch (err) {
     next(err);

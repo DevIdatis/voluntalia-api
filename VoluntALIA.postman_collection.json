@@ -551,6 +551,12 @@
 									"type": "text",
 									"value": "",
 									"disabled": true
+								},
+								{
+									"key": "restricted",
+									"type": "text",
+									"value": "true",
+									"disabled": true
 								}
 							]
 						},
@@ -650,6 +656,35 @@
 							"path": [
 								"document",
 								"types"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/document/:id",
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"restricted\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/document/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"document",
+								":id"
 							]
 						}
 					},

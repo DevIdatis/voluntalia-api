@@ -27,4 +27,11 @@ exports.uploadDocumentSchema = z.object({
     .max(255, 'tags are too long')
     .refine(isJsonStringArray, 'must be a JSON array of strings')
     .optional(),
+  // * Multipart forms only carry text
+  restricted: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 });
+
+exports.updateDocumentSchema = z.object({ restricted: z.boolean() });

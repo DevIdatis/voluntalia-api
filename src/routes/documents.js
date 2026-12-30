@@ -1,19 +1,22 @@
 const express = require('express');
 const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const upload = require('../middleware/uploads');
-const { saveDocument, downloadDocument, getCategories, getTypes, getAllDocuments, deleteDocument } = require('../controllers/documentController');
+const { saveDocument, downloadDocument, getCategories, getTypes, getAllDocuments, updateDocument, deleteDocument } = require('../controllers/documentController');
 const roles = require('../constants/roles');
 const uuidParam = require('../middleware/uuidParam');
+const validate = require('../middleware/validate');
+const { updateDocumentSchema } = require('../validators/documentValidators');
 
 const router = express.Router();
 router.param('id', uuidParam);
 
+// * Restricted documents are only listed for COORDINATOR and LEGAL
 router.get('/', requireAuth, getAllDocuments);
-// * Upload and persist a single document (coordinators only)
+// * Upload and persist a single document (LEGAL: always restricted)
 // * With query param `folder` to specify a subfolder within the uploads directory
 router.post('/upload',
   requireAuth,
-  authorizeRoles(roles.COORDINATOR),
+  authorizeRoles(roles.COORDINATOR, roles.LEGAL),
   upload.single('file'),
   saveDocument
 );
@@ -25,7 +28,10 @@ router.get('/:id/download', requireAuth, downloadDocument);
 router.get('/categories', requireAuth, getCategories);
 router.get('/types', requireAuth, getTypes);  
 
-// ! Coordinator-only: delete document endpoint
-router.delete('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), deleteDocument);
+// ! Coordinator-only: change who can see a document
+router.patch('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateDocumentSchema), updateDocument);
+
+// ! Delete a document (LEGAL: only the restricted ones it uploaded)
+router.delete('/:id', requireAuth, authorizeRoles(roles.COORDINATOR, roles.LEGAL), deleteDocument);
 
 module.exports = router;

@@ -31,6 +31,8 @@ module.exports = (sequelize, DataTypes) => {
       size:             { type: DataTypes.STRING, allowNull: true, defaultValue: '' },
       downloads:        { type: DataTypes.INTEGER, allowNull: true, defaultValue: 0 },
       tags:             { type: DataTypes.STRING, allowNull: true, defaultValue: '' },
+      // * Only visible to COORDINATOR and LEGAL
+      restricted:       { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     },
     {
       sequelize,

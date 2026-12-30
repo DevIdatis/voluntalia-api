@@ -1,4 +1,5 @@
-const { NotFoundError } = require("../errors/errorTypes");
+const { ForbiddenError, NotFoundError } = require("../errors/errorTypes");
+const { COORDINATOR, LEGAL } = require("../constants/roles");
 const path = require("path");
 require('dotenv').config();
 const fs = require("fs").promises;
@@ -31,18 +32,29 @@ exports.getLocalPath = (document) => {
   return absolute.startsWith(root + path.sep) ? absolute : null;
 };
 
-exports.getAllDocuments = async () => {
+const canSeeRestricted = (user) => user.role === COORDINATOR || user.role === LEGAL;
+
+// * Restricted documents are left out for those who cannot see them
+exports.getAllDocuments = async (requestingUser) => {
   // ! storage_path is an internal address: clients download through the API
   return await Document.findAll({
+    where: canSeeRestricted(requestingUser) ? {} : { restricted: false },
     attributes: { exclude: ['storage_path'] },
     order: [['created_at', 'DESC']],
   });
 };
 
+// * LEGAL only uploads restricted documents, so it cannot publish one by mistake
+const resolveRestricted = (restricted, requestingUser) => {
+  if (requestingUser.role !== LEGAL) return restricted ?? false;
+  if (restricted === false) throw new ForbiddenError('You can only upload restricted documents');
+  return true;
+};
+
 // * Persist document metadata in the database
-exports.saveDocument = async (fileToSave) => {
+exports.saveDocument = async (fileToSave, requestingUser) => {
   return await Document.create({
-    user_id: fileToSave.user_id,
+    user_id: requestingUser.sub,
     filename: fileToSave.filename,
     mimetype: fileToSave.mimetype,
     storage_path: fileToSave.storage_path,
@@ -52,16 +64,27 @@ exports.saveDocument = async (fileToSave) => {
     size: fileToSave.size,
     description: fileToSave.description,
     format: fileToSave.format,
-    tags: fileToSave.tags
+    tags: fileToSave.tags,
+    restricted: resolveRestricted(fileToSave.restricted, requestingUser),
   });
 };
 
 // ? Retrieve document record by ID (file existence not checked here)
-exports.downloadDocument = async (id) => {
+exports.downloadDocument = async (id, requestingUser) => {
   const doc = await Document.findByPk(id);
-  if (!doc) throw new NotFoundError('Document not found');
+  // ! Same answer in both cases, so as not to reveal that a restricted document exists
+  if (!doc || (doc.restricted && !canSeeRestricted(requestingUser))) {
+    throw new NotFoundError('Document not found');
+  }
 
   return doc;
+};
+
+// * COORDINATOR only: restrict a document or make it visible to every user
+exports.setRestricted = async (id, restricted) => {
+  const document = await Document.findByPk(id);
+  if (!document) throw new NotFoundError('Document not found');
+  return await document.update({ restricted });
 };
 
 // * Only called once the file has actually been served successfully
@@ -86,11 +109,15 @@ exports.getTypes = async () => {
   return types;
 }
 
-// * Delete document by ID
-exports.deleteDocument = async (id) => {
+// * Delete document by ID (LEGAL: only the restricted ones it uploaded)
+exports.deleteDocument = async (id, requestingUser) => {
   const document = await Document.findByPk(id);
   if (!document) {
     throw new NotFoundError("Document not found");
+  }
+  const isOwnRestricted = document.restricted && document.user_id === requestingUser.sub;
+  if (requestingUser.role !== COORDINATOR && !isOwnRestricted) {
+    throw new ForbiddenError("You can only delete restricted documents you uploaded");
   }
   const localPath = exports.getLocalPath(document);
 
