@@ -258,7 +258,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/users",
+							"raw": "http://localhost:4000/users?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -266,6 +266,86 @@
 							"port": "4000",
 							"path": [
 								"users"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "ana",
+									"disabled": true
+								},
+								{
+									"key": "name",
+									"value": "ana",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "active",
+									"disabled": true
+								},
+								{
+									"key": "role",
+									"value": "VOLUNTEER",
+									"disabled": true
+								},
+								{
+									"key": "hours_over",
+									"value": "50",
+									"disabled": true
+								},
+								{
+									"key": "hours_up_to",
+									"value": "100",
+									"disabled": true
+								},
+								{
+									"key": "events_over",
+									"value": "10",
+									"disabled": true
+								},
+								{
+									"key": "events_up_to",
+									"value": "20",
+									"disabled": true
+								},
+								{
+									"key": "joined_from",
+									"value": "2026-01-01T00:00:00Z",
+									"disabled": true
+								},
+								{
+									"key": "joined_before",
+									"value": "2027-01-01T00:00:00Z",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/users/summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/users/summary",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"users",
+								"summary"
 							]
 						}
 					},
@@ -462,7 +542,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/notification",
+							"raw": "http://localhost:4000/notification?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -470,6 +550,16 @@
 							"port": "4000",
 							"path": [
 								"notification"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								}
 							]
 						}
 					},
@@ -608,7 +698,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/document",
+							"raw": "http://localhost:4000/document?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -616,6 +706,68 @@
 							"port": "4000",
 							"path": [
 								"document"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "manual",
+									"disabled": true
+								},
+								{
+									"key": "category_id",
+									"value": "b7165bb8-48b3-4234-b407-1516064138bd",
+									"disabled": true
+								},
+								{
+									"key": "resource_type_id",
+									"value": "b7165bb8-48b3-4234-b407-1516064138bd",
+									"disabled": true
+								},
+								{
+									"key": "restricted",
+									"value": "true",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/document/summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/document/summary",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"document",
+								"summary"
+							],
+							"query": [
+								{
+									"key": "search",
+									"value": "manual",
+									"disabled": true
+								},
+								{
+									"key": "category_id",
+									"value": "b7165bb8-48b3-4234-b407-1516064138bd",
+									"disabled": true
+								}
 							]
 						}
 					},
@@ -750,7 +902,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/activity",
+							"raw": "http://localhost:4000/activity?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -758,6 +910,51 @@
 							"port": "4000",
 							"path": [
 								"activity"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "huerto",
+									"disabled": true
+								},
+								{
+									"key": "upcoming_from",
+									"value": "2026-12-30",
+									"disabled": true
+								},
+								{
+									"key": "unassigned_to",
+									"value": "b7165bb8-48b3-4234-b407-1516064138bd",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/activity/summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/activity/summary",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"activity",
+								"summary"
 							]
 						}
 					},
@@ -933,7 +1130,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/worklog/me",
+							"raw": "http://localhost:4000/worklog/me?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -942,6 +1139,79 @@
 							"path": [
 								"worklog",
 								"me"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "huerto",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "pending",
+									"disabled": true
+								},
+								{
+									"key": "sort",
+									"value": "week",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/me/summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/worklog/me/summary",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								"me",
+								"summary"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/me/week",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/worklog/me/week?date=2026-12-30",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								"me",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "2026-12-30"
+								}
 							]
 						}
 					},
@@ -953,7 +1223,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/worklog/pending",
+							"raw": "http://localhost:4000/worklog/pending?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -962,6 +1232,16 @@
 							"path": [
 								"worklog",
 								"pending"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								}
 							]
 						}
 					},
@@ -973,7 +1253,7 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd",
+							"raw": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd?page=1&page_size=20",
 							"protocol": "http",
 							"host": [
 								"localhost"
@@ -983,6 +1263,53 @@
 								"worklog",
 								"user",
 								"b7165bb8-48b3-4234-b407-1516064138bd"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "huerto",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "pending",
+									"disabled": true
+								},
+								{
+									"key": "sort",
+									"value": "week",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd/summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd/summary",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								"user",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"summary"
 							]
 						}
 					},

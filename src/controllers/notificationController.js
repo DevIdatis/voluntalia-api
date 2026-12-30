@@ -18,8 +18,7 @@ exports.send = async(req, res, next) => {
 
 exports.get = async(req, res, next) => {
     try {
-        const data = await notificationService.get(req.user.sub);
-        res.status(200).json({data});
+        res.status(200).json(await notificationService.get(req.user.sub, req.filters));
     } catch (err) {
         next(err)
     }

@@ -9,8 +9,15 @@ const https = require("https");
 
 exports.getAllDocuments = async (req, res, next) => {
   try {
-    const documents = await documentService.getAllDocuments(req.user);
-    res.status(200).json({ documents });
+    res.status(200).json(await documentService.getAllDocuments(req.filters, req.user));
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getSummary = async (req, res, next) => {
+  try {
+    res.status(200).json({ summary: await documentService.getSummary(req.filters, req.user) });
   } catch (err) {
     next(err);
   }

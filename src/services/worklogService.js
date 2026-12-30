@@ -3,6 +3,9 @@ const { sequelize, WorkLog, Activity, User } = require('../models/');
 const { ConflictError, NotFoundError, ForbiddenError } = require('../errors/errorTypes');
 const { COORDINATOR } = require('../constants/roles');
 const { weekStartOf, weekEndOf } = require('../utils/week');
+const { currentMonth } = require('../utils/localDate');
+const { findPage } = require('../utils/pagination');
+const contains = require('../utils/contains');
 
 const MAX_WEEKLY_HOURS = 40;
 
@@ -26,7 +29,20 @@ const ensureAssigned = async (activity_id, user_id, transaction) => {
     }
 };
 
-// * Rejected entries do not count
+// * Hours of the person in the week of that date. Rejected entries do not count
+const sumWeekHours = async (user_id, date, { exceptId, transaction } = {}) => {
+    const hours = await WorkLog.sum('hours', {
+        where: {
+            user_id,
+            status: { [Op.ne]: 'rejected' },
+            week_start: { [Op.between]: [weekStartOf(date), weekEndOf(date)] },
+            ...(exceptId && { id: { [Op.ne]: exceptId } }),
+        },
+        transaction,
+    });
+    return Number(hours || 0);
+};
+
 const ensureWithinWeeklyLimit = async ({ user_id, week_start, hours, current }, transaction) => {
     // ! Two simultaneous requests must not exceed the limit together: one at a time per person
     await User.findByPk(user_id, { attributes: ['id'], transaction, lock: transaction.LOCK.NO_KEY_UPDATE });
@@ -35,16 +51,8 @@ const ensureWithinWeeklyLimit = async ({ user_id, week_start, hours, current }, 
     const sameWeek = current && weekStartOf(current.week_start) === weekStartOf(week_start);
     if (sameWeek && current.status !== 'rejected' && hours <= current.hours) return;
 
-    const others = await WorkLog.sum('hours', {
-        where: {
-            user_id,
-            status: { [Op.ne]: 'rejected' },
-            week_start: { [Op.between]: [weekStartOf(week_start), weekEndOf(week_start)] },
-            ...(current && { id: { [Op.ne]: current.id } }),
-        },
-        transaction,
-    });
-    const left = Math.max(0, Math.round((MAX_WEEKLY_HOURS - Number(others || 0)) * 100) / 100);
+    const others = await sumWeekHours(user_id, week_start, { exceptId: current?.id, transaction });
+    const left = Math.max(0, Math.round((MAX_WEEKLY_HOURS - others) * 100) / 100);
     if (hours > left) {
         throw new ConflictError(`The limit is ${MAX_WEEKLY_HOURS} hours per week: ${left} left in the week of ${weekStartOf(week_start)}`);
     }
@@ -107,28 +115,60 @@ const toPayload = (n) => ({
 });
 
 // * Fetch the entries of every user waiting for review, oldest first
-exports.getPending = async () => {
-    const entries = await WorkLog.findAll({
+exports.getPending = async (filters) => {
+    const { rows, pagination } = await findPage(WorkLog, filters, {
         where: { status: 'pending' },
         attributes: ['id', 'week_start', 'hours', 'notes', 'status'],
         include: [ACTIVITY_INCLUDE, { model: User, attributes: ['id', 'name'] }],
-        order: [['week_start', 'ASC'], ['created_at', 'ASC']],
+        order: [['week_start', 'ASC'], ['created_at', 'ASC'], ['id', 'ASC']],
     });
 
-    return entries.map((n) => ({ ...toPayload(n), user: { id: n.User.id, name: n.User.name } }));
+    const worklog = rows.map((n) => ({ ...toPayload(n), user: { id: n.User.id, name: n.User.name } }));
+    return { worklog, pagination };
 };
 
-// * Fetch all worklogs for a given user, newest first
-exports.getWorkById = async (user_id) => {
-    const activities = await WorkLog.findAll({
-        where: { user_id },
+// * Fetch the worklogs of a given user, by default the last ones logged first
+exports.getWorkById = async (user_id, { search, status, sort, ...paging }) => {
+    const { rows, pagination } = await findPage(WorkLog, paging, {
+        where: {
+            user_id,
+            ...(status && { status }),
+            ...(search && {
+                [Op.or]: ['notes', '$activity.title$', '$activity.description$'].map((field) => ({
+                    [field]: contains(search),
+                })),
+            }),
+        },
         attributes: ['id', 'week_start', 'hours', 'notes', 'status'],
         include: ACTIVITY_INCLUDE,
-        order: [['created_at', 'DESC']],
+        countInclude: ACTIVITY_INCLUDE,
+        order: [...(sort === 'week' ? [['week_start', 'DESC']] : []), ['created_at', 'DESC'], ['id', 'ASC']],
     });
 
-    return activities.map(toPayload);
+    return { worklog: rows.map(toPayload), pagination };
 };
+
+// * Figures of all the entries of a user. The total and the month leave out the rejected ones
+exports.getSummary = async (user_id) => {
+    const month = currentMonth();
+    const accepted = { user_id, status: { [Op.ne]: 'rejected' } };
+    const sum = async (where) => Number((await WorkLog.sum('hours', { where })) || 0);
+
+    const [entries, total_hours, approved_hours, pending_hours, hours_this_month] = await Promise.all([
+        WorkLog.count({ where: { user_id } }),
+        sum(accepted),
+        sum({ user_id, status: 'approved' }),
+        sum({ user_id, status: 'pending' }),
+        sum({ ...accepted, week_start: { [Op.gte]: month.start, [Op.lt]: month.end } }),
+    ]);
+    return { entries, total_hours, approved_hours, pending_hours, hours_this_month };
+};
+
+// * Hours already used of the weekly limit, in the week of that date
+exports.getWeek = async (user_id, date) => ({
+    week_start: weekStartOf(date),
+    hours: await sumWeekHours(user_id, date),
+});
 
 // ! Permanently delete a worklog entry by ID (own entry only, unless COORDINATOR)
 exports.deleteWorklog = async (id, requestingUser) => {

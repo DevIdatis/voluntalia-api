@@ -1,3 +1,4 @@
+const { col, fn, Op } = require("sequelize");
 const { ForbiddenError, NotFoundError } = require("../errors/errorTypes");
 const { COORDINATOR, LEGAL } = require("../constants/roles");
 const path = require("path");
@@ -6,6 +7,8 @@ const fs = require("fs").promises;
 const { Document } = require("../models");
 const { Category } = require("../models");
 const { ResourceType } = require("../models");
+const { findPage } = require("../utils/pagination");
+const contains = require("../utils/contains");
 
 // * Build the URL under which the file server exposes an uploaded file.
 // Always forward slashes: it is a URL, not an OS path.
@@ -34,14 +37,51 @@ exports.getLocalPath = (document) => {
 
 const canSeeRestricted = (user) => user.role === COORDINATOR || user.role === LEGAL;
 
-// * Restricted documents are left out for those who cannot see them
-exports.getAllDocuments = async (requestingUser) => {
-  // ! storage_path is an internal address: clients download through the API
-  return await Document.findAll({
-    where: canSeeRestricted(requestingUser) ? {} : { restricted: false },
+// ! Restricted documents are always left out for those who cannot see them,
+// whatever they ask for: both conditions have to be met
+const buildWhere = ({ search, category_id, resource_type_id, restricted }, requestingUser) => ({
+  [Op.and]: [
+    canSeeRestricted(requestingUser) ? {} : { restricted: false },
+    restricted === undefined ? {} : { restricted },
+    category_id ? { category_id } : {},
+    resource_type_id ? { resource_type_id } : {},
+    search
+      ? { [Op.or]: ['filename', 'description', 'tags'].map((field) => ({ [field]: contains(search) })) }
+      : {},
+  ],
+});
+
+// * Newest first
+exports.getAllDocuments = async ({ page, page_size, ...filters }, requestingUser) => {
+  const { rows, pagination } = await findPage(Document, { page, page_size }, {
+    where: buildWhere(filters, requestingUser),
+    // ! storage_path is an internal address: clients download through the API
     attributes: { exclude: ['storage_path'] },
-    order: [['created_at', 'DESC']],
+    order: [['created_at', 'DESC'], ['id', 'ASC']],
   });
+  return { documents: rows, pagination };
+};
+
+// * Figures of the documents that match, by type
+exports.getSummary = async (filters, requestingUser) => {
+  const where = buildWhere(filters, requestingUser);
+  const [restricted, downloads, groups] = await Promise.all([
+    Document.count({ where: { [Op.and]: [where, { restricted: true }] } }),
+    Document.sum('downloads', { where }),
+    Document.findAll({
+      attributes: ['resource_type_id', [fn('count', col('id')), 'total']],
+      where,
+      group: ['resource_type_id'],
+      raw: true,
+    }),
+  ]);
+  const by_type = groups.map((group) => ({ ...group, total: Number(group.total) }));
+  return {
+    total: by_type.reduce((sum, group) => sum + group.total, 0),
+    restricted,
+    downloads: Number(downloads || 0),
+    by_type,
+  };
 };
 
 // * LEGAL only uploads restricted documents, so it cannot publish one by mistake

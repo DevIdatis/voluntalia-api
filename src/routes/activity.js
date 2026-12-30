@@ -3,6 +3,7 @@ const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const {
   create,
   getAllActivities,
+  getSummary,
   update,
   deleteActivity,
   assignActivity,
@@ -11,6 +12,8 @@ const {
 } = require('../controllers/activityController');
 const roles = require('../constants/roles');
 const validate = require('../middleware/validate');
+const validateQuery = require('../middleware/validateQuery');
+const { activitiesSchema } = require('../validators/listValidators');
 const uuidParam = require('../middleware/uuidParam');
 const {
   createActivitySchema,
@@ -24,8 +27,9 @@ router.param('id', uuidParam);
 // ! Coordinator-only: create a new activity
 router.post('/create', requireAuth, authorizeRoles(roles.COORDINATOR), validate(createActivitySchema), create);
 
-// * Fetch all activities (any authenticated user)
-router.get('/', requireAuth, getAllActivities);
+// * Fetch the activities, by pages and with filters, and their figures (any authenticated user)
+router.get('/', requireAuth, validateQuery(activitiesSchema), getAllActivities);
+router.get('/summary', requireAuth, getSummary);
 
 // ! Coordinator-only: update an existing activity
 router.put('/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validate(updateActivitySchema), update);

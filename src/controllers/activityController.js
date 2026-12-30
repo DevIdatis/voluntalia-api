@@ -18,11 +18,19 @@ exports.create = async (req, res, next) => {
   }
 };
 
-// * Fetch all activities (any authenticated user)
+// * Fetch a page of the activities (any authenticated user)
 exports.getAllActivities = async (req, res, next) => {
   try {
-    const activities = await activityService.getAll(req.user);
-    res.status(200).json({ activities });
+    res.status(200).json(await activityService.getAll(req.filters, req.user));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// * Fetch the figures of all the activities
+exports.getSummary = async (_req, res, next) => {
+  try {
+    res.status(200).json({ summary: await activityService.getSummary() });
   } catch (err) {
     next(err);
   }

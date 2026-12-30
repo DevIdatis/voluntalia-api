@@ -1,6 +1,10 @@
+const { Op } = require('sequelize');
 const { COORDINATOR } = require('../constants/roles');
-const { NotFoundError } = require('../errors/errorTypes');
+const { ForbiddenError, NotFoundError } = require('../errors/errorTypes');
 const { Activity, User } = require('../models');
+const { today } = require('../utils/localDate');
+const { findPage } = require('../utils/pagination');
+const contains = require('../utils/contains');
 
 const findActivity = async (id) => {
   const activity = await Activity.findByPk(id);
@@ -13,11 +17,28 @@ exports.create = async (title, description, date, sub) => {
   return await Activity.create({ title, description, date, created_by: sub });
 };
 
-// * Fetch all activities with creator name.
+const getAssignedIds = async (user_id) => {
+  const assigned = await Activity.findAll({
+    attributes: ['id'],
+    include: { model: User, as: 'volunteers', attributes: [], through: { attributes: [] }, where: { id: user_id } },
+  });
+  return assigned.map((activity) => activity.id);
+};
+
+// * Fetch the activities with creator name: the last ones created first or, with
+// `upcoming_from`, those on that date or later, nearest first.
 // The volunteers' personal data is only returned to coordinators.
-exports.getAll = async (requestingUser) => {
+exports.getAll = async ({ search, upcoming_from, unassigned_to, ...paging }, requestingUser) => {
   const canSeeVolunteers = requestingUser.role === COORDINATOR;
-  const activities = await Activity.findAll({
+  // ! It would reveal the activities of another person
+  if (unassigned_to && !canSeeVolunteers) throw new ForbiddenError('Forbidden');
+
+  const { rows, pagination } = await findPage(Activity, paging, {
+    where: {
+      ...(search && { [Op.or]: [{ title: contains(search) }, { description: contains(search) }] }),
+      ...(upcoming_from && { date: { [Op.gte]: upcoming_from } }),
+      ...(unassigned_to && { id: { [Op.notIn]: await getAssignedIds(unassigned_to) } }),
+    },
     attributes: ['id', 'title', 'description', 'date', 'created_at'],
     include: [
       {
@@ -32,10 +53,10 @@ exports.getAll = async (requestingUser) => {
         through: { attributes: [] }, // exclude junction fields
       },
     ],
-    order: [['created_at', 'DESC']],
+    order: [...(upcoming_from ? [['date', 'ASC']] : []), ['created_at', 'DESC'], ['id', 'ASC']],
   });
 
-  return activities.map((n) => ({
+  const activities = rows.map((n) => ({
     id: n.id,
     title: n.title,
     description: n.description,
@@ -50,6 +71,16 @@ exports.getAll = async (requestingUser) => {
       })),
     }),
   }));
+  return { activities, pagination };
+};
+
+// * Figures of all the activities
+exports.getSummary = async () => {
+  const [total, upcoming] = await Promise.all([
+    Activity.count(),
+    Activity.count({ where: { date: { [Op.gte]: today() } } }),
+  ]);
+  return { total, upcoming };
 };
 
 // ? Update activity details by ID

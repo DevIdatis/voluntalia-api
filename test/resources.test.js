@@ -113,8 +113,8 @@ describe('activities', () => {
     await asCoordinator('POST', `/activity/${activity.id}/assign`, { volunteer_id: volunteer.id });
     const find = ({ data }) => data.activities.find((a) => a.id === activity.id);
 
-    assert.equal(find(await asCoordinator('GET', '/activity')).volunteers[0].email, volunteer.email);
-    const seenByVolunteer = find(await asVolunteer('GET', '/activity'));
+    assert.equal(find(await asCoordinator('GET', '/activity?page_size=100')).volunteers[0].email, volunteer.email);
+    const seenByVolunteer = find(await asVolunteer('GET', '/activity?page_size=100'));
     assert.equal(seenByVolunteer.volunteers, undefined);
     assert.equal(seenByVolunteer.total_volunteers, 1);
   });
@@ -125,7 +125,7 @@ describe('worklogs', () => {
   const review = (id, status) => asCoordinator('PATCH', `/worklog/${id}/status`, { status });
   const assign = (activity, person) =>
     asCoordinator('POST', `/activity/${activity.id}/assign`, { volunteer_id: person.id });
-  const find = async (id) => (await asVolunteer('GET', '/worklog/me')).data.worklog.find((w) => w.id === id);
+  const find = async (id) => (await asVolunteer('GET', '/worklog/me?page_size=100')).data.worklog.find((w) => w.id === id);
 
   it('locks approved entries for their owner', async () => {
     const { id } = (await create()).data.worklog;
@@ -154,7 +154,7 @@ describe('worklogs', () => {
 
   it('lists the pending entries of every user, oldest first', async () => {
     const mine = async () => {
-      const { status, data } = await asCoordinator('GET', '/worklog/pending');
+      const { status, data } = await asCoordinator('GET', '/worklog/pending?page_size=100');
       assert.equal(status, 200);
       assert.ok(data.worklog.every((w) => w.status === 'pending'));
       return data.worklog.filter((w) => [recent, old].includes(w.id));
@@ -295,7 +295,7 @@ describe('users and skills', () => {
       await asCoordinator('PATCH', `/worklog/${data.worklog.id}/status`, { status });
     }
 
-    const listed = (await asCoordinator('GET', '/users')).data.users.find((u) => u.id === user.id);
+    const listed = (await asCoordinator('GET', '/users?page_size=100')).data.users.find((u) => u.id === user.id);
     assert.equal(listed.city, 'Bilbao');
     assert.deepEqual(listed.skills, [{ id: skill.id, name: skill.name }]);
     assert.equal(listed.totalWorkHours, 4);
@@ -414,7 +414,7 @@ describe('documents', () => {
     return request('POST', `/document/upload?folder=${encodeURIComponent(folder)}`, { token, form });
   };
   const uploadAsLegal = (fields) => upload(fields, 'docs', 'text/plain', 'content', legal.token);
-  const listedFor = async (as, id) => (await as('GET', '/document')).data.documents.some((d) => d.id === id);
+  const listedFor = async (as, id) => (await as('GET', '/document?page_size=100')).data.documents.some((d) => d.id === id);
   const storedFiles = () =>
     fs.readdirSync(process.env.PIVOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length;
 
@@ -433,7 +433,7 @@ describe('documents', () => {
     assert.equal(download.data, 'content');
     assert.match(download.headers.get('content-disposition'), /^attachment;.*filename\*=UTF-8''Gu%C3%ADa%20%E2%82%AC\.txt/);
 
-    const listed = (await asVolunteer('GET', '/document')).data.documents.find((d) => d.id === data.document.id);
+    const listed = (await asVolunteer('GET', '/document?page_size=100')).data.documents.find((d) => d.id === data.document.id);
     assert.equal(listed.storage_path, undefined);
     assert.equal(listed.downloads, 1);
 

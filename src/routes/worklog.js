@@ -1,8 +1,10 @@
 const express = require('express');
 const { requireAuth, authorizeRoles } = require('../middleware/auth');
 const validate = require('../middleware/validate');
+const validateQuery = require('../middleware/validateQuery');
+const { pageSchema, weekSchema, worklogSchema } = require('../validators/listValidators');
 const { createWorklogSchema, updateWorklogSchema, updateStatusSchema } = require('../validators/worklogValidators');
-const { create, me, getPending, getWorkByUser, deleteWorklog, update, updateStatus } = require('../controllers/worklogController');
+const { create, me, mySummary, myWeek, getPending, getWorkByUser, getSummaryByUser, deleteWorklog, update, updateStatus } = require('../controllers/worklogController');
 const roles = require('../constants/roles');
 const uuidParam = require('../middleware/uuidParam');
 
@@ -13,13 +15,16 @@ router.param('id', uuidParam);
 router.post('/create', requireAuth, validate(createWorklogSchema), create);
 
 // * Fetch current user's own worklogs
-router.get('/me', requireAuth, me);
+router.get('/me', requireAuth, validateQuery(worklogSchema), me);
+router.get('/me/summary', requireAuth, mySummary);
+router.get('/me/week', requireAuth, validateQuery(weekSchema), myWeek);
 
 // ! Coordinator-only: entries of every user waiting for review
-router.get('/pending', requireAuth, authorizeRoles(roles.COORDINATOR), getPending);
+router.get('/pending', requireAuth, authorizeRoles(roles.COORDINATOR), validateQuery(pageSchema), getPending);
 
 // ! Coordinator-only: view any user's worklogs
-router.get('/user/:id', requireAuth, authorizeRoles(roles.COORDINATOR), getWorkByUser);
+router.get('/user/:id', requireAuth, authorizeRoles(roles.COORDINATOR), validateQuery(worklogSchema), getWorkByUser);
+router.get('/user/:id/summary', requireAuth, authorizeRoles(roles.COORDINATOR), getSummaryByUser);
 
 // ? Delete own worklog entry
 router.delete('/:id', requireAuth, deleteWorklog);

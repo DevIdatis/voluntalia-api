@@ -32,22 +32,37 @@ exports.update = async (req, res, next) => {
     }
 };
 
-// * Fetch all worklogs for the authenticated user
+// * Fetch a page of the worklogs of the authenticated user
 exports.me = async (req, res, next) => {
     try {
-        const user_id = req.user.sub;
-        const worklog = await worklogService.getWorkById(user_id);
-        res.status(200).json({ worklog });
+        res.status(200).json(await worklogService.getWorkById(req.user.sub, req.filters));
+    } catch (err) {
+        next(err);
+    }
+};
+
+// * Fetch the figures of the authenticated user
+exports.mySummary = async (req, res, next) => {
+    try {
+        res.status(200).json({ summary: await worklogService.getSummary(req.user.sub) });
+    } catch (err) {
+        next(err);
+    }
+};
+
+// * Fetch the hours the authenticated user has in a week
+exports.myWeek = async (req, res, next) => {
+    try {
+        res.status(200).json({ week: await worklogService.getWeek(req.user.sub, req.filters.date) });
     } catch (err) {
         next(err);
     }
 };
 
 // ! Coordinator-only: fetch the entries of every user waiting for review
-exports.getPending = async (_req, res, next) => {
+exports.getPending = async (req, res, next) => {
     try {
-        const worklog = await worklogService.getPending();
-        res.status(200).json({ worklog });
+        res.status(200).json(await worklogService.getPending(req.filters));
     } catch (err) {
         next(err);
     }
@@ -56,9 +71,16 @@ exports.getPending = async (_req, res, next) => {
 // ! Coordinator-only: fetch worklogs for a specific user
 exports.getWorkByUser = async (req, res, next) => {
     try {
-        const { id } = req.params;
-        const worklog = await worklogService.getWorkById(id);
-        res.status(200).json({ worklog });
+        res.status(200).json(await worklogService.getWorkById(req.params.id, req.filters));
+    } catch (err) {
+        next(err);
+    }
+};
+
+// ! Coordinator-only: fetch the figures of a specific user
+exports.getSummaryByUser = async (req, res, next) => {
+    try {
+        res.status(200).json({ summary: await worklogService.getSummary(req.params.id) });
     } catch (err) {
         next(err);
     }
