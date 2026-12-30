@@ -2,20 +2,9 @@ const authService = require('../services/authService');
 const sessionService = require('../services/sessionService');
 const emailService = require('../services/emailService');
 const roles = require('../constants/roles');
+const sendInBackground = require('../utils/sendInBackground');
 const { password: passwordSchema } = require('../validators/common');
 const { ResetTokenError } = require('../errors/errorTypes');
-
-// * Emails are sent after responding: a slow or failing provider must not
-// affect the request, nor reveal by its timing whether an account exists.
-const sendInBackground = (label, userId, send) => {
-  setImmediate(async () => {
-    try {
-      await send();
-    } catch (err) {
-      console.error(`Failed to send ${label} email:`, { userId, error: err.message });
-    }
-  });
-};
 
 // * Register a new user
 exports.register = async (req, res, next) => {

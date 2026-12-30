@@ -127,6 +127,52 @@ describe('emails from the API', () => {
     assert.equal(reset.status, 200);
   });
 
+  it('emails a notification to active volunteers who have not turned it off', async () => {
+    const { token } = await h.createSession('COORDINATOR');
+    const [byDefault, spanish, off, inactive, legal] = [
+      await h.createSession(), await h.createSession(), await h.createSession(), await h.createSession(), await h.createSession('LEGAL'),
+    ];
+    const prefer = (user, body) => h.request('PUT', '/users/me/preferences', { token: user.token, body });
+    await prefer(spanish, { language: 'es' });
+    await prefer(off, { email_notifications: false });
+    await h.request('PATCH', `/users/${inactive.id}/toggle-status`, { token });
+
+    // Other volunteers in the database receive it too: without pauses
+    const { sendNotificationEmails } = emailService;
+    let finished = false;
+    mock.method(emailService, 'sendNotificationEmails', async (...args) => {
+      await sendNotificationEmails.call(emailService, ...args, 0);
+      finished = true;
+    });
+    const log = mock.method(console, 'error', () => {});
+    replies = [() => reply(422, { name: 'validation_error', message: 'Bad address' })];
+    const message = 'Mañana a las 9\n<img src=x>';
+    assert.equal((await h.request('POST', '/notification/send', { token, body: { message } })).status, 201);
+    await until(() => finished);
+
+    assert.equal(log.mock.callCount(), 1, 'a failure does not stop the rest');
+    const to = (user) => sent.filter(({ body }) => body.to === user.email);
+    assert.deepEqual([byDefault, spanish, off, inactive, legal].map((user) => to(user).length), [1, 1, 0, 0, 0]);
+    const [{ body }] = to(spanish);
+    assert.match(body.subject, /^Nuevo mensaje de Test COORDINATOR/);
+    assert.match(to(byDefault)[0].body.subject, /^New message from/);
+    assert.ok(body.html.includes('&lt;img') && !body.html.includes('<img'));
+    assert.ok(body.text.includes(message) && body.text.includes('https://app.example.test/settings'));
+  });
+
+  it('keeps password resets available after many notifications', async () => {
+    const { token } = await h.createSession('COORDINATOR');
+    const user = await h.createSession();
+    const log = mock.method(console, 'error', () => {});
+    for (let i = 0; i < 6; i += 1) {
+      await h.request('POST', '/notification/send', { token, body: { message: `n${i}`, receiver_id: user.id } });
+    }
+    await until(() => sent.length === 5 && log.mock.callCount() === 1);
+    await h.request('POST', '/auth/forgot-password', { body: { email: user.email } });
+    await until(() => sent.length === 6);
+    assert.match(sent[5].body.subject, /^Reset/);
+  });
+
   it('welcomes new users, and a provider failure does not affect the sign-up', async () => {
     const { token } = await h.createSession('COORDINATOR');
     const log = mock.method(console, 'error', () => {});

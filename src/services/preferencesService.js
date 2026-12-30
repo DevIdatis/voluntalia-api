@@ -1,35 +1,26 @@
 const { UserPreference } = require('../models');
 
-const EDITABLE_FIELDS = [
-  'email_notifications',
-  'push_notifications',
-  'sms_notifications',
-  'event_notifications',
-  'update_notifications',
-  'language',
-  'timezone',
-  'date_format',
-];
+const FIELDS = ['email_notifications', 'language', 'date_format'];
 
-// * Fetch a user's preferences, creating a default row on first access
-exports.getByUserId = async (userId) => {
-  const [preferences] = await UserPreference.findOrCreate({
-    where: { user_id: userId },
-  });
+const toPublic = (preferences) =>
+  Object.fromEntries(FIELDS.map((field) => [field, preferences[field]]));
+
+const findOrCreate = async (userId) => {
+  const [preferences] = await UserPreference.findOrCreate({ where: { user_id: userId } });
   return preferences;
 };
 
+// * Fetch a user's preferences, creating a default row on first access
+exports.getByUserId = async (userId) => toPublic(await findOrCreate(userId));
+
 // * Update a user's preferences (creates the row if it doesn't exist yet)
 exports.updateByUserId = async (userId, data) => {
-  const [preferences] = await UserPreference.findOrCreate({
-    where: { user_id: userId },
-  });
+  const preferences = await findOrCreate(userId);
 
   const updates = {};
-  for (const field of EDITABLE_FIELDS) {
+  for (const field of FIELDS) {
     if (data[field] !== undefined) updates[field] = data[field];
   }
 
-  await preferences.update(updates);
-  return preferences;
+  return toPublic(await preferences.update(updates));
 };

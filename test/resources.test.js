@@ -555,10 +555,18 @@ describe('documents', () => {
 
 describe('preferences and dashboard', () => {
   it('stores partial preferences', async () => {
-    await asVolunteer('PUT', '/users/me/preferences', { language: 'es' });
-    const { data } = await asVolunteer('GET', '/users/me/preferences');
-    assert.equal(data.preferences.language, 'es');
-    assert.equal(data.preferences.email_notifications, true);
+    const url = '/users/me/preferences';
+    assert.deepEqual((await asLegal('GET', url)).data.preferences, {
+      email_notifications: true, language: 'auto', date_format: 'auto',
+    });
+    await asLegal('PUT', url, { language: 'es' });
+    const changed = await asLegal('PUT', url, { date_format: 'DD/MM/YYYY', email_notifications: false, timezone: 'UTC' });
+    const expected = { email_notifications: false, language: 'es', date_format: 'DD/MM/YYYY' };
+    assert.deepEqual(changed.data.preferences, expected);
+    assert.deepEqual((await asLegal('GET', url)).data.preferences, expected);
+    for (const body of [{ language: 'fr' }, { date_format: 'YY' }, { email_notifications: 'no' }]) {
+      assert.equal((await asLegal('PUT', url, body)).status, 400);
+    }
   });
 
   it('counts the hours of the current month', async () => {

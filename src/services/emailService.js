@@ -16,8 +16,28 @@ if (!isEnabled()) {
   console.warn(`⚠️  Email disabled: missing ${missingVariables().join(', ')}.`);
 }
 
-const resetPasswordUrl = (token) =>
-  `${(process.env.FRONTEND_URL ?? '').replace(/\/+$/, '')}/reset-password?token=${token}`;
+const frontendUrl = (path) => `${(process.env.FRONTEND_URL ?? '').replace(/\/+$/, '')}${path}`;
+const resetPasswordUrl = (token) => frontendUrl(`/reset-password?token=${token}`);
+
+// * Resend accepts very few requests per second
+const PAUSE_BETWEEN_NOTIFICATIONS_MS = 600;
+
+const NOTIFICATION_TEXTS = {
+  en: {
+    subject: (sender) => `New message from ${sender} - Voluntalia`,
+    greeting: (name) => `Hello ${name},`,
+    intro: (sender) => `${sender} has sent you a message in Voluntalia:`,
+    open: 'View notifications',
+    footer: 'You can turn off these emails in Settings:',
+  },
+  es: {
+    subject: (sender) => `Nuevo mensaje de ${sender} - Voluntalia`,
+    greeting: (name) => `Hola, ${name}:`,
+    intro: (sender) => `${sender} te ha enviado un mensaje en Voluntalia:`,
+    open: 'Ver notificaciones',
+    footer: 'Puedes desactivar estos correos en Ajustes:',
+  },
+};
 
 class EmailService {
   constructor() {
@@ -70,7 +90,7 @@ class EmailService {
     return text.replace(/[&<>"']/g, (char) => entities[char]);
   }
 
-  async sendSecureEmail(to, subject, htmlContent, textContent) {
+  async sendSecureEmail(to, subject, htmlContent, textContent, limitKey = to) {
     if (!this.isValidEmail(to)) {
       throw new Error('Invalid email address format');
     }
@@ -79,7 +99,7 @@ class EmailService {
       throw new Error('Email service not configured');
     }
 
-    if (!this.checkRateLimit(to)) {
+    if (!this.checkRateLimit(limitKey)) {
       throw new Error('Rate limit exceeded. Please try again later.');
     }
 
@@ -179,6 +199,58 @@ class EmailService {
     ].join('\n\n');
 
     return this.sendSecureEmail(email, 'Reset your Voluntalia password', htmlContent, textContent);
+  }
+
+  /**
+   * Email a notification to each recipient, one at a time
+   * @param {Array<{id, name, email, preferences}>} recipients
+   * @param {string} senderName - Who wrote it
+   * @param {string} message - Text of the notification
+   */
+  async sendNotificationEmails(recipients, senderName, message, pause = PAUSE_BETWEEN_NOTIFICATIONS_MS) {
+    for (const [i, user] of recipients.entries()) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+      try {
+        await this.sendNotificationEmail(user, senderName, message);
+      } catch (err) {
+        // One failure must not leave the rest without their email
+        console.error('Failed to send notification email:', { userId: user.id, error: err.message });
+      }
+    }
+  }
+
+  async sendNotificationEmail({ email, name: userName, preferences }, senderName, message) {
+    const language = preferences?.language === 'es' ? 'es' : 'en';
+    const texts = NOTIFICATION_TEXTS[language];
+    const greeting = texts.greeting(this.sanitizeInput(userName));
+    const sender = this.sanitizeInput(senderName);
+    const notificationsUrl = frontendUrl('/notifications');
+    const settingsUrl = frontendUrl('/settings');
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="${language}">
+      <body style="font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #374151; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <p>${this.escapeHtml(greeting)}</p>
+        <p>${this.escapeHtml(texts.intro(sender))}</p>
+        <p style="white-space: pre-line; border-left: 4px solid #2563eb; background: #f8fafc; padding: 16px;">${this.escapeHtml(message)}</p>
+        <p style="margin: 32px 0; text-align: center;">
+          <a href="${notificationsUrl}" style="background: #2563eb; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: 600;">${texts.open}</a>
+        </p>
+        <p style="font-size: 12px; color: #6b7280;">${texts.footer} <a href="${settingsUrl}">${settingsUrl}</a></p>
+      </body>
+      </html>
+    `;
+    const textContent = [
+      greeting,
+      texts.intro(sender),
+      message,
+      `${texts.open}: ${notificationsUrl}`,
+      `${texts.footer} ${settingsUrl}`,
+    ].join('\n\n');
+
+    // ! Its own limit: many notifications must not block a password reset
+    return this.sendSecureEmail(email, texts.subject(sender), htmlContent, textContent, `notification:${email}`);
   }
 
   /**

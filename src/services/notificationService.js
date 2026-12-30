@@ -1,12 +1,28 @@
 const roles = require('../constants/roles');
 const { NotFoundError } = require('../errors/errorTypes');
 const { User, Notification } = require('../models');
+const emailService = require('./emailService');
+const sendInBackground = require('../utils/sendInBackground');
+
+const RECIPIENT = { attributes: ['id', 'name', 'email'], include: { association: 'preferences' } };
+
+// * Also by email, to those who have not turned it off (on by default)
+const notifyByEmail = (senderId, message, receivers) => {
+    if (!emailService.isConfigured()) return;
+
+    const recipients = receivers.filter((user) => user.preferences?.email_notifications ?? true);
+    if (!recipients.length) return;
+
+    sendInBackground('notification', senderId, async () => {
+        const sender = await User.findByPk(senderId, { attributes: ['name'] });
+        await emailService.sendNotificationEmails(recipients, sender.name, message);
+    });
+};
 
 exports.sendAllVolunteer = async (senderId, message) => {
     const volunteers = await User.findAll({
-        attributes: ['id'],
+        ...RECIPIENT,
         where: { role: roles.VOLUNTEER, is_active: true },
-        raw: true,
     });
 
     const notifications = volunteers.map(v => ({
@@ -16,13 +32,14 @@ exports.sendAllVolunteer = async (senderId, message) => {
     }));
 
     await Notification.bulkCreate(notifications);
+    notifyByEmail(senderId, message, volunteers);
 
     return {count: volunteers.length};
 }
 
 exports.sendToUser = async(senderId, message, receiver_id) => {
     const receiver = await User.findOne({
-      attributes: ['id'],
+      ...RECIPIENT,
       where: { id: receiver_id, is_active: true },
     });
     if (!receiver) throw new NotFoundError('Receiver not found');
@@ -32,6 +49,7 @@ exports.sendToUser = async(senderId, message, receiver_id) => {
       receiver_id,
       message,
     });
+    notifyByEmail(senderId, message, [receiver]);
 }
 
 exports.get = async(receiver_id) => {

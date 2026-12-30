@@ -299,7 +299,7 @@
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"push_notifications\": true,\n    \"language\": \"es\"\n}",
+							"raw": "{\n    \"email_notifications\": true,\n    \"language\": \"es\",\n    \"date_format\": \"DD/MM/YYYY\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
