@@ -1,5 +1,11 @@
 const { z } = require('zod');
 const { uuid, calendarDate } = require('./common');
+const { weekStartOf, currentWeekStart } = require('../utils/week');
+
+// * Any day is accepted and stored as the Monday of its week
+const weekStart = calendarDate
+  .transform(weekStartOf)
+  .refine((week) => week <= currentWeekStart(), 'cannot be in a future week');
 
 const activitySchema = z
   .object({ id: uuid })
@@ -7,7 +13,7 @@ const activitySchema = z
   .optional();
 
 const baseWorklogSchema = {
-  week_start: calendarDate,
+  week_start: weekStart,
   hours: z
     .number('hours must be a number')
     .positive('hours must be greater than 0')

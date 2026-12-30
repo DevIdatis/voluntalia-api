@@ -1,5 +1,4 @@
 const worklogService = require('../services/worklogService');
-const { NotFoundError } = require('../errors/errorTypes');
 
 // * Create a new worklog entry for the authenticated user
 exports.create = async (req, res, next) => {
@@ -82,8 +81,7 @@ exports.updateStatus = async (req, res, next) => {
         const { id } = req.params;
         const { status } = req.body;
 
-        const updated = await worklogService.updateStatus(id, status);
-        if (!updated) throw new NotFoundError('Worklog entry not found');
+        await worklogService.updateStatus(id, status);
 
         res.json({ ok: true });
     } catch (err) {

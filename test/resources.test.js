@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const h = require('./helpers');
-const { Category } = require('../src/models');
+const { Category, WorkLog } = require('../src/models');
+const { weekStartOf, currentWeekStart } = require('../src/utils/week');
 const { createPasswordResetToken } = require('../src/services/authService');
 
 const { request, createSession, MISSING_ID } = h;
@@ -122,6 +123,8 @@ describe('activities', () => {
 describe('worklogs', () => {
   const create = (body) => asVolunteer('POST', '/worklog/create', { week_start: '2026-12-21', hours: 2, notes: 'n', ...body });
   const review = (id, status) => asCoordinator('PATCH', `/worklog/${id}/status`, { status });
+  const assign = (activity, person) =>
+    asCoordinator('POST', `/activity/${activity.id}/assign`, { volunteer_id: person.id });
   const find = async (id) => (await asVolunteer('GET', '/worklog/me')).data.worklog.find((w) => w.id === id);
 
   it('locks approved entries for their owner', async () => {
@@ -141,6 +144,7 @@ describe('worklogs', () => {
 
   it('keeps or removes the activity as requested', async () => {
     const activity = await createActivity();
+    await assign(activity, volunteer);
     const { id } = (await create({ activity: { id: activity.id } })).data.worklog;
     await asVolunteer('PUT', `/worklog/${id}`, { hours: 3 });
     assert.equal((await find(id)).activity.id, activity.id);
@@ -156,6 +160,7 @@ describe('worklogs', () => {
       return data.worklog.filter((w) => [recent, old].includes(w.id));
     };
     const activity = await createActivity();
+    await assign(activity, volunteer);
     const recent = (await create({ week_start: '2026-12-14', activity: { id: activity.id } })).data.worklog.id;
     const other = await createSession();
     const old = (await request('POST', '/worklog/create', {
@@ -181,6 +186,95 @@ describe('worklogs', () => {
     assert.equal((await create({ week_start: 'nope' })).status, 400);
     assert.equal((await create({ hours: 0 })).status, 400);
     assert.equal((await create({ activity: { id: MISSING_ID } })).status, 404);
+  });
+
+  it('stores the Monday of the week and rejects future weeks', async () => {
+    for (const day of ['2026-10-05', '2026-10-08', '2026-10-11']) {
+      const { status, data } = await create({ week_start: day, hours: 1 });
+      assert.equal(status, 201);
+      assert.equal(data.worklog.week_start, '2026-10-05');
+    }
+    const { id } = (await create({ week_start: currentWeekStart(), hours: 1 })).data.worklog;
+    for (const response of [
+      await create({ week_start: '2099-01-05' }),
+      await asVolunteer('PUT', `/worklog/${id}`, { week_start: '2099-01-05' }),
+    ]) {
+      assert.equal(response.status, 400);
+      assert.match(JSON.stringify(response.data.error), /future week/);
+    }
+  });
+
+  it('opens the week on Monday in every time zone', () => {
+    assert.equal(weekStartOf('2027-01-01'), '2026-12-28');
+    assert.equal(currentWeekStart(Date.parse('2026-12-27T09:59:00Z')), '2026-12-21');
+    assert.equal(currentWeekStart(Date.parse('2026-12-27T10:00:00Z')), '2026-12-28');
+  });
+
+  it('only accepts activities the person is assigned to', async () => {
+    const activity = await createActivity();
+    const withActivity = { activity: { id: activity.id }, hours: 1 };
+    assert.equal((await create(withActivity)).status, 403);
+    const { id } = (await create({ hours: 1 })).data.worklog;
+    assert.equal((await asVolunteer('PUT', `/worklog/${id}`, withActivity)).status, 403);
+    assert.equal((await asCoordinator('PUT', `/worklog/${id}`, withActivity)).status, 403, 'the owner is who counts');
+
+    await assign(activity, volunteer);
+    assert.equal((await asVolunteer('PUT', `/worklog/${id}`, withActivity)).status, 200);
+    await asCoordinator('POST', `/activity/${activity.id}/unassign`, { volunteer_id: volunteer.id });
+    assert.equal((await asVolunteer('PUT', `/worklog/${id}`, { ...withActivity, hours: 2 })).status, 200);
+    assert.equal((await create(withActivity)).status, 403);
+  });
+
+  it('limits each person to 40 hours per week, without the rejected ones', async () => {
+    const person = await createSession();
+    const log = (hours, week_start = '2026-11-16') =>
+      request('POST', '/worklog/create', { token: person.token, body: { week_start, hours } });
+    const edit = (id, body) => request('PUT', `/worklog/${id}`, { token: person.token, body });
+
+    const first = (await log(30)).data.worklog.id;
+    const over = await log(10.5, '2026-11-22');
+    assert.equal(over.status, 409);
+    assert.match(over.data.error, /40 hours per week: 10 left in the week of 2026-11-16/);
+    const second = (await log(10, '2026-11-18')).data.worklog.id;
+    const nextWeek = (await log(40, '2026-11-23')).data.worklog.id;
+
+    assert.equal((await edit(second, { hours: 11 })).status, 409);
+    assert.equal((await edit(nextWeek, { week_start: '2026-11-20' })).status, 409);
+    assert.equal((await edit(second, { hours: 9, notes: 'less' })).status, 200);
+
+    // A rejected entry frees its hours, and needs room to come back
+    await review(first, 'rejected');
+    const third = (await log(31)).data.worklog.id;
+    assert.equal((await review(first, 'approved')).status, 409);
+    assert.equal((await edit(first, { notes: 'again' })).status, 409);
+    await request('DELETE', `/worklog/${third}`, { token: person.token });
+    assert.equal((await review(first, 'approved')).status, 200);
+  });
+
+  it('keeps the limit when several entries arrive at once', async () => {
+    const person = await createSession();
+    const responses = await Promise.all(Array.from({ length: 5 }, () =>
+      request('POST', '/worklog/create', { token: person.token, body: { week_start: '2026-11-16', hours: 15 } })));
+    assert.deepEqual(responses.map((r) => r.status).sort(), [201, 201, 409, 409, 409]);
+  });
+
+  it('lets a week that was already over the limit be corrected', async () => {
+    const person = await createSession();
+    const [entry] = await WorkLog.bulkCreate([
+      { user_id: person.id, week_start: '2026-11-16', hours: 50 },
+      { user_id: person.id, week_start: '2026-11-16', hours: 20 },
+    ]);
+    const edit = (body) => request('PUT', `/worklog/${entry.id}`, { token: person.token, body });
+    assert.equal((await edit({ hours: 50, notes: 'same' })).status, 200);
+    assert.equal((await edit({ hours: 30 })).status, 200);
+    assert.equal((await edit({ hours: 31 })).status, 409);
+    assert.equal((await review(entry.id, 'approved')).status, 200);
+  });
+
+  it('lets coordinators review their own hours', async () => {
+    const { id } = (await asCoordinator('POST', '/worklog/create', { week_start: '2026-11-16', hours: 2 })).data.worklog;
+    assert.equal((await review(id, 'approved')).status, 200);
+    assert.equal((await review(MISSING_ID, 'approved')).status, 404);
   });
 });
 
@@ -472,7 +566,8 @@ describe('preferences and dashboard', () => {
     const before = await stats();
     const now = new Date();
     const week_start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    await asVolunteer('POST', '/worklog/create', { week_start, hours: 1.5 });
+    // Straight to the table: the first of the month is not always a Monday
+    await WorkLog.create({ user_id: volunteer.id, week_start, hours: 1.5 });
     assert.equal((await stats()).hoursThisMonth, Math.round((before.hoursThisMonth + 1.5) * 10) / 10);
   });
 });
