@@ -140,6 +140,8 @@ npm test
 
 Para usar otro servidor, define `TEST_PGHOST`, `TEST_PGPORT`, `TEST_PGDATABASE`, `TEST_PGUSER` y `TEST_PGPASSWORD`. Las pruebas nunca envían correos.
 
+`npm run lint` revisa el código con ESLint. GitHub Actions ejecuta el linter y las pruebas en cada pull request y en `main` (`.github/workflows/ci.yml`).
+
 ---
 
 ## 🔧 Ajustes adicionales en el sistema
@@ -157,6 +159,8 @@ Nosotros ya tenemos configuraciones para esto, las podéis crear vosotros o nos 
 ### &nbsp;&nbsp;&nbsp;&nbsp; 📮 Postman
 
 `VoluntALIA.postman_collection.json` trae todos los endpoints de la API ya organizados por recurso (Auth, User, Notification, Document, Activity, Skill, WorkLog, Dashboard), listos para importar en Postman y probar sin escribir las peticiones a mano.
+
+Tras iniciar sesión, copia `accessToken` y `refreshToken` de la respuesta en las variables `token` y `refresh_token` de la colección: todas las peticiones los usan. No guardes tokens reales en el archivo del repositorio.
 
 ---
 

@@ -12,21 +12,11 @@
 				{
 					"name": "http://localhost:4000/auth/register",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "<coordinator_access_token>",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"name\":\"angel\",\r\n    \"email\": \"angel@mail.com\",\r\n    \"password\": \"aaa111\"\r\n}",
+							"raw": "{\n    \"name\": \"Persona Ejemplo\",\n    \"email\": \"persona@example.com\",\n    \"password\": \"Inicial-2026\",\n    \"country\": \"España\",\n    \"city\": \"Madrid\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -51,14 +41,11 @@
 				{
 					"name": "http://localhost:4000/auth/login",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"email\": \"davidmamao@mail.com\",\r\n    \"password\": \"aaa111\"\r\n}",
+							"raw": "{\n    \"email\": \"persona@example.com\",\n    \"password\": \"Inicial-2026\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -76,6 +63,9 @@
 								"auth",
 								"login"
 							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -83,14 +73,11 @@
 				{
 					"name": "http://localhost:4000/auth/refresh",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZDY1N2QyMy0wOWJhLTRjZjMtYmUzNC04YjlhMjE1MTk3YzciLCJpYXQiOjE3NTYxMTEwNjYsImV4cCI6MTc1ODcwMzA2Nn0.BzPXLKuhDgsWbieyXjIW0r8TKoxTJhEepPnklJbvzsU\"\r\n}",
+							"raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -108,6 +95,9 @@
 								"auth",
 								"refresh"
 							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -115,14 +105,11 @@
 				{
 					"name": "http://localhost:4000/auth/logout",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZDY1N2QyMy0wOWJhLTRjZjMtYmUzNC04YjlhMjE1MTk3YzciLCJpYXQiOjE3NTYxMTEwNjYsImV4cCI6MTc1ODcwMzA2Nn0.BzPXLKuhDgsWbieyXjIW0r8TKoxTJhEepPnklJbvzsU\"\r\n}",
+							"raw": "{\n    \"refresh_token\": \"{{refresh_token}}\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -140,6 +127,9 @@
 								"auth",
 								"logout"
 							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -147,16 +137,6 @@
 				{
 					"name": "http://localhost:4000/auth/me",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZDY1N2QyMy0wOWJhLTRjZjMtYmUzNC04YjlhMjE1MTk3YzciLCJyb2xlIjoiVk9MVU5URUVSIiwiZW1haWwiOiJ0ZXN0QG1haWwuY29tIiwibmFtZSI6InRlc3QiLCJpYXQiOjE3NTYxMTQyMzMsImV4cCI6MTc1NjExNTEzM30.r8Wnt1HkhaNS_fH-IhZVNJLaYw1euJXgZ3TStIiAbOk",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -177,16 +157,6 @@
 				{
 					"name": "http://localhost:4000/auth/password",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "<access_token>",
-									"type": "string"
-								}
-							]
-						},
 						"method": "PUT",
 						"header": [],
 						"body": {
@@ -216,9 +186,6 @@
 				{
 					"name": "http://localhost:4000/auth/forgot-password",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -241,6 +208,9 @@
 								"auth",
 								"forgot-password"
 							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -248,9 +218,6 @@
 				{
 					"name": "http://localhost:4000/auth/reset-password",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -273,6 +240,9 @@
 								"auth",
 								"reset-password"
 							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -285,16 +255,6 @@
 				{
 					"name": "http://localhost:4000/users",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4NjZhMGY0ZS02MTAxLTQ4NWYtOGQyNS1kMTg0NGEwNjI5YWMiLCJyb2xlIjoiVk9MVU5URUVSIiwiZW1haWwiOiJ0ZXN0ZG9zQG1haWwuY29tIiwibmFtZSI6InRlc3Rkb3MiLCJpYXQiOjE3NTYxMjIxMTUsImV4cCI6MTc1NjEyMzAxNX0.xSnRf73E6dGldqlVz50tRMppL156w2QAB9upvR3Duwc",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -314,16 +274,6 @@
 				{
 					"name": "http://localhost:4000/users/me/preferences",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -345,16 +295,6 @@
 				{
 					"name": "http://localhost:4000/users/me/preferences",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "PUT",
 						"header": [],
 						"body": {
@@ -439,6 +379,27 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "http://localhost:4000/users/:id/toggle-status",
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/users/:id/toggle-status",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"users",
+								":id",
+								"toggle-status"
+							]
+						}
+					},
+					"response": []
 				}
 			]
 		},
@@ -448,16 +409,6 @@
 				{
 					"name": "http://localhost:4000/notification/send",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxMTk4NDcsImV4cCI6MTc1NjEyMDc0N30.nTb_znS2f1-BnIpH1RzhYGmqXaixNQWhmqdFdT2I_uI",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -487,16 +438,6 @@
 				{
 					"name": "http://localhost:4000/notification/ac11aaf1-d33e-4514-8359-3f9f4da92d9d/read",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4NjZhMGY0ZS02MTAxLTQ4NWYtOGQyNS1kMTg0NGEwNjI5YWMiLCJyb2xlIjoiVk9MVU5URUVSIiwiZW1haWwiOiJ0ZXN0ZG9zQG1haWwuY29tIiwibmFtZSI6InRlc3Rkb3MiLCJpYXQiOjE3NTYxMjIxMTUsImV4cCI6MTc1NjEyMzAxNX0.xSnRf73E6dGldqlVz50tRMppL156w2QAB9upvR3Duwc",
-									"type": "string"
-								}
-							]
-						},
 						"method": "PATCH",
 						"header": [],
 						"url": {
@@ -518,16 +459,6 @@
 				{
 					"name": "http://localhost:4000/notification",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4NjZhMGY0ZS02MTAxLTQ4NWYtOGQyNS1kMTg0NGEwNjI5YWMiLCJyb2xlIjoiVk9MVU5URUVSIiwiZW1haWwiOiJ0ZXN0ZG9zQG1haWwuY29tIiwibmFtZSI6InRlc3Rkb3MiLCJpYXQiOjE3NTYxMjIxMTUsImV4cCI6MTc1NjEyMzAxNX0.xSnRf73E6dGldqlVz50tRMppL156w2QAB9upvR3Duwc",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -552,16 +483,6 @@
 				{
 					"name": "http://localhost:4000/dashboard/stats",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxMTY1MjcsImV4cCI6MTc1NjExNzQyN30.Wkdsbr2Kb8JKRaiAx_Mkx9y3XEDI_ck6Hmj1Hc5CNIo",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -587,16 +508,6 @@
 				{
 					"name": "http://localhost:4000/document/upload?folder=resources",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxOTA4MzIsImV4cCI6MTc1NjE5MTczMn0.yHd4pdV16dNb14pUUMlkaCPeqOct6MxEu02k9327nv4",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -667,16 +578,6 @@
 				{
 					"name": "http://localhost:4000/document/115d78c7-157b-4d48-9dab-60c2f27f9b23/download",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxOTA4MzIsImV4cCI6MTc1NjE5MTczMn0.yHd4pdV16dNb14pUUMlkaCPeqOct6MxEu02k9327nv4",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -698,16 +599,6 @@
 				{
 					"name": "http://localhost:4000/document",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -727,16 +618,6 @@
 				{
 					"name": "http://localhost:4000/document/categories",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -757,16 +638,6 @@
 				{
 					"name": "http://localhost:4000/document/types",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -783,6 +654,26 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "http://localhost:4000/document/:id",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/document/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"document",
+								":id"
+							]
+						}
+					},
+					"response": []
 				}
 			]
 		},
@@ -792,16 +683,6 @@
 				{
 					"name": "http://localhost:4000/activity/create",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDQ0MDQsImV4cCI6MTc1NjIwNTMwNH0.xOlV7AQhhIsmV4c_ZNEaHRh4Aig_nKbbVcRJYx07WpQ",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -830,31 +711,9 @@
 				},
 				{
 					"name": "http://localhost:4000/activity",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxOTQ3MzIsImV4cCI6MTc1NjE5NTYzMn0.3x5hkT2tQmINEP9vFLb8fGTeABiAcKiCmByUoM19jcw",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\r\n    \"title\": \"SoliDARTIS\",\r\n    \"description\": \"Proyecto para ayudar a artistas a impulsar sus obras\",\r\n    \"date\": \"2025-09-26\"\r\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
 						"url": {
 							"raw": "http://localhost:4000/activity",
 							"protocol": "http",
@@ -872,16 +731,6 @@
 				{
 					"name": "http://localhost:4000/activity/35fa48f7-c4ce-47a6-a635-6db4021caa56",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxOTQ3MzIsImV4cCI6MTc1NjE5NTYzMn0.3x5hkT2tQmINEP9vFLb8fGTeABiAcKiCmByUoM19jcw",
-									"type": "string"
-								}
-							]
-						},
 						"method": "PUT",
 						"header": [],
 						"body": {
@@ -911,27 +760,8 @@
 				{
 					"name": "http://localhost:4000/activity/35fa48f7-c4ce-47a6-a635-6db4021caa56",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYxOTYyNzYsImV4cCI6MTc1NjE5NzE3Nn0.-st1eaQE5VYZ5gRjAWTTe5WiLU-WZrNNDUNyyKb_KHY",
-									"type": "string"
-								}
-							]
-						},
 						"method": "DELETE",
 						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\r\n    \"title\": \"SoliDARTIS\",\r\n    \"description\": \"Proyecto para ayudar a artistas a impulsar sus obras 2.0\",\r\n    \"date\": \"2025-09-30\"\r\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
 						"url": {
 							"raw": "http://localhost:4000/activity/35fa48f7-c4ce-47a6-a635-6db4021caa56",
 							"protocol": "http",
@@ -950,16 +780,6 @@
 				{
 					"name": "http://localhost:4000/activity/:id/assign",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDQ0MDQsImV4cCI6MTc1NjIwNTMwNH0.xOlV7AQhhIsmV4c_ZNEaHRh4Aig_nKbbVcRJYx07WpQ",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -990,16 +810,6 @@
 				{
 					"name": "http://localhost:4000/activity/:id/volunteers",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDQ0MDQsImV4cCI6MTc1NjIwNTMwNH0.xOlV7AQhhIsmV4c_ZNEaHRh4Aig_nKbbVcRJYx07WpQ",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -1017,6 +827,36 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "http://localhost:4000/activity/:id/unassign",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"volunteer_id\": \"00000000-0000-4000-8000-000000000000\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/activity/:id/unassign",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"activity",
+								":id",
+								"unassign"
+							]
+						}
+					},
+					"response": []
 				}
 			]
 		},
@@ -1026,21 +866,11 @@
 				{
 					"name": "http://localhost:4000/worklog/create",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDc5NjAsImV4cCI6MTc1NjIwODg2MH0.4X6CD3a9-Edmun_7RA5YmKT6gVhGjPLFvIItAhU4InQ",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
 							"mode": "raw",
-							"raw": "{\r\n    \"activity_id\": \"33ff86af-99da-4221-bbf9-521061922469\",\r\n    \"week_start\": \"2025-08-18\",\r\n    \"hours\": \"5 hours\",\r\n    \"notes\": \"Hemos empezado a crear la arquitectura del proyecto backend de VolunTALIA\"\r\n}",
+							"raw": "{\n    \"activity\": {\n        \"id\": \"33ff86af-99da-4221-bbf9-521061922469\"\n    },\n    \"week_start\": \"2026-12-28\",\n    \"hours\": 5,\n    \"notes\": \"Clasificación de alimentos\"\n}",
 							"options": {
 								"raw": {
 									"language": "json"
@@ -1064,31 +894,9 @@
 				},
 				{
 					"name": "http://localhost:4000/worklog/me",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDg5NjEsImV4cCI6MTc1NjIwOTg2MX0.sDZ_Sf_hJx3Jkw7p4k1k-wrH0vrLmtk5Hhe3J2W_UBc",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\r\n    \"activity_id\": \"33ff86af-99da-4221-bbf9-521061922469\",\r\n    \"week_start\": \"2025-08-18\",\r\n    \"hours\": \"5 hours\",\r\n    \"notes\": \"Hemos empezado a crear la arquitectura del proyecto backend de VolunTALIA\"\r\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
 						"url": {
 							"raw": "http://localhost:4000/worklog/me",
 							"protocol": "http",
@@ -1126,31 +934,9 @@
 				},
 				{
 					"name": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd",
-					"protocolProfileBehavior": {
-						"disableBodyPruning": true
-					},
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNzE2NWJiOC00OGIzLTQyMzQtYjQwNy0xNTE2MDY0MTM4YmQiLCJyb2xlIjoiQ09PUkRJTkFUT1IiLCJlbWFpbCI6ImRhdmlkbWFtYW9AbWFpbC5jb20iLCJuYW1lIjoiRGF2aWQgbWFtYW8iLCJpYXQiOjE3NTYyMDg5NjEsImV4cCI6MTc1NjIwOTg2MX0.sDZ_Sf_hJx3Jkw7p4k1k-wrH0vrLmtk5Hhe3J2W_UBc",
-									"type": "string"
-								}
-							]
-						},
 						"method": "GET",
 						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\r\n    \"activity_id\": \"33ff86af-99da-4221-bbf9-521061922469\",\r\n    \"week_start\": \"2025-08-18\",\r\n    \"hours\": \"5 hours\",\r\n    \"notes\": \"Hemos empezado a crear la arquitectura del proyecto backend de VolunTALIA\"\r\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
 						"url": {
 							"raw": "http://localhost:4000/worklog/user/b7165bb8-48b3-4234-b407-1516064138bd",
 							"protocol": "http",
@@ -1166,6 +952,85 @@
 						}
 					},
 					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/:id",
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"week_start\": \"2026-12-28\",\n    \"hours\": 5,\n    \"notes\": \"Horas corregidas\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/worklog/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								":id"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/:id",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/worklog/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								":id"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/worklog/:id/status",
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"status\": \"approved\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/worklog/:id/status",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"worklog",
+								":id",
+								"status"
+							]
+						}
+					},
+					"response": []
 				}
 			]
 		},
@@ -1175,16 +1040,6 @@
 				{
 					"name": "http://localhost:4000/skill/create",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -1214,9 +1069,6 @@
 				{
 					"name": "http://localhost:4000/skill",
 					"request": {
-						"auth": {
-							"type": "noauth"
-						},
 						"method": "GET",
 						"header": [],
 						"url": {
@@ -1236,16 +1088,6 @@
 				{
 					"name": "http://localhost:4000/skill/update/:id",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "PUT",
 						"header": [],
 						"body": {
@@ -1276,16 +1118,6 @@
 				{
 					"name": "http://localhost:4000/skill/delete/:id",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "DELETE",
 						"header": [],
 						"url": {
@@ -1307,16 +1139,6 @@
 				{
 					"name": "http://localhost:4000/skill/:id/assign",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -1347,16 +1169,6 @@
 				{
 					"name": "http://localhost:4000/skill/:id/unassign",
 					"request": {
-						"auth": {
-							"type": "bearer",
-							"bearer": [
-								{
-									"key": "token",
-									"value": "{{accessToken}}",
-									"type": "string"
-								}
-							]
-						},
 						"method": "POST",
 						"header": [],
 						"body": {
@@ -1385,6 +1197,26 @@
 					"response": []
 				}
 			]
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{token}}",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "token",
+			"value": ""
+		},
+		{
+			"key": "refresh_token",
+			"value": ""
 		}
 	]
 }

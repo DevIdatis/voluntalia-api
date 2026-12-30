@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: autotest
+          POSTGRES_DB: voluntalia_autotest
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      # Base temporal de esta ejecución: no son credenciales reales
+      PGHOST: 127.0.0.1
+      PGPORT: 55432
+      PGDATABASE: voluntalia_autotest
+      PGUSER: postgres
+      PGPASSWORD: autotest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: psql -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'
+      - run: npx sequelize-cli db:migrate
+      - run: npm test
