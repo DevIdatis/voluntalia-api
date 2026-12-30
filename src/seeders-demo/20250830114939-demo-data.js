@@ -1,7 +1,7 @@
 'use strict';
 const bcrypt = require('bcrypt');
 const { col, fn, where } = require('sequelize');
-const { Activity, Notification, Skill, User, WorkLog, sequelize } = require('../models');
+const { Activity, Notification, Project, Skill, User, WorkLog, sequelize } = require('../models');
 
 // ! Demo data for development: the accounts share a public password.
 // It can run again: it only adds what is missing and never changes existing rows.
@@ -23,16 +23,20 @@ const SKILLS = [
   { name: 'Ngrx', by: 'carlos', volunteers: ['lucia', 'sara'] },
 ];
 
+const PROJECTS = [
+  { key: 'familias', name: 'Apoyo a familias', status: 'active', days: -30, manager: 'lucia', volunteers: ['lucia', 'miguel'], description: 'Alimentos y ropa para familias vulnerables.' },
+];
+
 // `days`: distance from the day the seeder runs
 const ACTIVITIES = [
-  { key: 'alimentos', days: -21, by: 'ana', volunteers: ['lucia', 'miguel'], title: 'Recogida de alimentos', description: 'Campaña de alimentos para familias vulnerables.' },
+  { key: 'alimentos', project: 'familias', days: -21, by: 'ana', volunteers: ['lucia', 'miguel'], title: 'Recogida de alimentos', description: 'Campaña de alimentos para familias vulnerables.' },
   { key: 'apoyo', days: -14, by: 'ana', volunteers: ['sara'], title: 'Clases de apoyo escolar', description: 'Refuerzo escolar en matemáticas para niños de primaria.' },
   { key: 'playa', days: -7, by: 'carlos', volunteers: ['lucia', 'miguel', 'sara'], title: 'Jornada de limpieza de playa', description: 'Recogida de residuos en la playa de la Malvarrosa.' },
   { key: 'empleo', days: 7, by: 'carlos', volunteers: ['miguel'], title: 'Taller de empleo', description: 'Capacitación en habilidades digitales para la búsqueda de empleo.' },
   { key: 'charla', days: 14, by: 'ana', volunteers: [], title: 'Charla sobre voluntariado', description: 'Presentación abierta para nuevos voluntarios.' },
   { key: 'proyecto', days: 30, by: 'ana', volunteers: ['lucia'], title: 'Proyecto de VoluntALIA', description: 'Creación de una aplicación web donde se pueda gestionar a todos los voluntarios de IDATIS' },
   { key: 'mayores', days: 21, by: 'carlos', volunteers: ['sara'], title: 'Acompañamiento a mayores', description: 'Visitas y paseos con personas mayores que viven solas.' },
-  { key: 'ropa', days: 45, by: 'ana', volunteers: ['lucia', 'sara'], title: 'Clasificación de ropa donada', description: 'Selección y reparto de la ropa recibida en el almacén.' },
+  { key: 'ropa', project: 'familias', days: 45, by: 'ana', volunteers: ['lucia', 'sara'], title: 'Clasificación de ropa donada', description: 'Selección y reparto de la ropa recibida en el almacén.' },
 ];
 
 // `weeks`: weeks before the current one. Fixed ids so that they are not repeated.
@@ -92,11 +96,21 @@ module.exports = {
         await skill.addVolunteers(volunteers.map((v) => users[v]), { transaction });
       }
 
+      const projects = {};
+      for (const { key, name, days, manager, volunteers, ...data } of PROJECTS) {
+        const existing = await Project.findOne({ where: where(fn('lower', col('name')), name.toLowerCase()), transaction });
+        projects[key] = existing ?? (await Project.create(
+          { ...data, name, start_date: dateFromToday(days), manager_id: users[manager].id, created_by: users.ana.id },
+          { transaction }
+        ));
+        await projects[key].addVolunteers(volunteers.map((v) => users[v]), { transaction });
+      }
+
       const activities = {};
-      for (const { key, title, description, days, by, volunteers } of ACTIVITIES) {
+      for (const { key, title, description, days, by, volunteers, project } of ACTIVITIES) {
         [activities[key]] = await Activity.findOrCreate({
           where: { title, created_by: users[by].id },
-          defaults: { description, date: dateFromToday(days) },
+          defaults: { description, date: dateFromToday(days), project_id: project && projects[project].id },
           transaction,
         });
         await activities[key].addVolunteers(volunteers.map((v) => users[v]), { transaction });
@@ -121,6 +135,10 @@ module.exports = {
 
   // ! Deletes only the demo accounts and, in cascade, whatever they created
   async down() {
-    await User.destroy({ where: { email: USERS.map(({ email }) => email) } });
+    const users = await User.findAll({ where: { email: USERS.map(({ email }) => email) }, attributes: ['id'] });
+    const ids = users.map(({ id }) => id);
+    // * Projects outlive their creator, so they are not deleted in cascade
+    await Project.destroy({ where: { created_by: ids } });
+    await User.destroy({ where: { id: ids } });
   },
 };

@@ -15,6 +15,7 @@ const activityRoutes = require('./routes/activity');
 const workLogRoutes = require('./routes/worklog');
 const skillRoutes = require('./routes/skill');
 const dashboardRoutes = require('./routes/dashboard');
+const projectRoutes = require('./routes/project');
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use('/activity', activityRoutes);
 app.use('/worklog', workLogRoutes);
 app.use('/skill', skillRoutes);
 app.use('/dashboard', dashboardRoutes);
+app.use('/project', projectRoutes);
 
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 

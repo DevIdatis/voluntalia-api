@@ -113,7 +113,7 @@ docker compose --env-file .env.deploy cp api:/data/files ./copia-archivos
    npx sequelize-cli db:seed:all
    ```
 
-4. (Opcional, solo en desarrollo) Carga los datos de demostración: usuarios, skills, actividades, horas y notificaciones. Las cuentas y su contraseña están en `src/seeders-demo/`; como son públicas, no los cargues nunca en un entorno accesible. Con `NODE_ENV=production` el comando se niega a ejecutarse:  
+4. (Opcional, solo en desarrollo) Carga los datos de demostración: usuarios, skills, proyectos, actividades, horas y notificaciones. Las cuentas y su contraseña están en `src/seeders-demo/`; como son públicas, no los cargues nunca en un entorno accesible. Con `NODE_ENV=production` el comando se niega a ejecutarse:  
    ```bash
    npm run seed:demo
    ```

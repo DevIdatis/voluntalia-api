@@ -1093,6 +1093,398 @@
 			]
 		},
 		{
+			"name": "Project",
+			"item": [
+				{
+					"name": "http://localhost:4000/project/create",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"name\": \"Apoyo a familias\",\r\n    \"description\": \"Alimentos y ropa\",\r\n    \"status\": \"active\",\r\n    \"start_date\": \"2026-12-01\",\r\n    \"end_date\": null,\r\n    \"manager_id\": \"76234e9d-23d7-487c-b90c-fcfeb65e55bc\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/project/create",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"create"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project?page=1&page_size=20",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "familias",
+									"disabled": true
+								},
+								{
+									"key": "status",
+									"value": "active",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"status\": \"completed\",\r\n    \"end_date\": \"2027-06-30\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers?page=1&page_size=20",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"volunteers"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "familias",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers/available",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers/available?page=1&page_size=20",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"volunteers",
+								"available"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "familias",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"volunteer_id\": \"76234e9d-23d7-487c-b90c-fcfeb65e55bc\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"volunteers"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers/76234e9d-23d7-487c-b90c-fcfeb65e55bc",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/volunteers/76234e9d-23d7-487c-b90c-fcfeb65e55bc",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"volunteers",
+								"76234e9d-23d7-487c-b90c-fcfeb65e55bc"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities?page=1&page_size=20",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"activities"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "familias",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities/available",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities/available?page=1&page_size=20",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"activities",
+								"available"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "page_size",
+									"value": "20"
+								},
+								{
+									"key": "search",
+									"value": "familias",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"activity_id\": \"35fa48f7-c4ce-47a6-a635-6db4021caa56\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"activities"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities/35fa48f7-c4ce-47a6-a635-6db4021caa56",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:4000/project/b7165bb8-48b3-4234-b407-1516064138bd/activities/35fa48f7-c4ce-47a6-a635-6db4021caa56",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "4000",
+							"path": [
+								"project",
+								"b7165bb8-48b3-4234-b407-1516064138bd",
+								"activities",
+								"35fa48f7-c4ce-47a6-a635-6db4021caa56"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
 			"name": "WorkLog",
 			"item": [
 				{

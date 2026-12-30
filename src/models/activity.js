@@ -25,6 +25,7 @@ module.exports = (sequelize, DataTypes) => {
       description: { type: DataTypes.TEXT },
       date: { type: DataTypes.DATEONLY, allowNull: false },
       created_by: { type: DataTypes.UUID, allowNull: false },
+      project_id: { type: DataTypes.UUID },
       created_at: { type: DataTypes.DATE, allowNull: true },
     },
     {

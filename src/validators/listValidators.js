@@ -1,6 +1,7 @@
 const { z } = require('zod');
 const { calendarDate, uuid } = require('./common');
 const { COORDINATOR, VOLUNTEER, LEGAL } = require('../constants/roles');
+const { STATUSES: PROJECT_STATUSES } = require('../constants/projects');
 
 const page = {
   page: z.coerce.number().int().min(1).default(1),
@@ -34,6 +35,15 @@ exports.activitiesSchema = z.object({
   upcoming_from: calendarDate.optional(),
   unassigned_to: uuid.optional(),
 });
+
+exports.projectsSchema = z.object({
+  ...page,
+  search: text,
+  status: z.enum(PROJECT_STATUSES).optional(),
+});
+
+// * People or activities of a project
+exports.projectItemsSchema = z.object({ ...page, search: text });
 
 exports.worklogSchema = z.object({
   ...page,
